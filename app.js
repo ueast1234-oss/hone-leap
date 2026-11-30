@@ -52,8 +52,9 @@ const SYNTHETIC_EMAIL_DOMAINS = [
 
 const THEME_COLORS = {
   "mist": "#edf3f8",
-  "matte-blue": "#3d607c",
-  "dark-slate": "#0f172a"
+  "night-charcoal": "#1e2229",
+  "sage-mist": "#eff5f2",
+  "dusty-rose": "#f9f1f4"
 };
 
 const VIEW_TITLES = {
@@ -312,7 +313,7 @@ function loadLocalPrefs() {
     const raw = localStorage.getItem(STORAGE_KEYS.PREFS) || localStorage.getItem(STORAGE_KEYS.LEGACY_PREFS);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed.theme === "light-mist") parsed.theme = "mist";
+      if (!THEME_COLORS[parsed.theme]) parsed.theme = "mist";
       prefs = { ...DEFAULT_PREFS, ...parsed };
     }
   } catch (_) {}
@@ -499,7 +500,7 @@ function buildDerivativesMap(rows) {
 
 function syncMaxRangeInputs() {
   const maxNo = wordsData.length ? wordsData[wordsData.length - 1].no : 2300;
-  ["#homeGoalMin", "#homeGoalMax", "#vocabMin", "#vocabMax", "#studyMin", "#studyMax", "#battleMin", "#battleMax"].forEach((sel) => {
+  ["#homeGoalMin", "#homeGoalMax", "#vocabMin", "#vocabMax", "#studyMin", "#studyMax", "#battleMin", "#battleMax", "#fcLimitInput"].forEach((sel) => {
     const el = $(sel);
     if (el) el.max = String(maxNo);
   });
@@ -1972,7 +1973,6 @@ function renderListenStep(triggerAudio = true) {
     });
   }
 }
-
 /* =========================================================
    学習画面（モード選択・マルチ選択チップ・フラッシュカード・確認テスト）
    ========================================================= */
@@ -2182,7 +2182,9 @@ function startSelectedStudyMode() {
   }
 
   if (currentStudyMode === "flashcard") {
-    fcQueue = candidates;
+    const rawFcLimit = ($("#fcLimitInput")?.value || "").trim();
+    const fcLimit = rawFcLimit ? Math.max(1, Number(rawFcLimit)) : 0;
+    fcQueue = fcLimit > 0 ? candidates.slice(0, fcLimit) : candidates;
     fcIndex = 0;
     fcFlipped = false;
     fcFormat = $("#fcFormatSelect")?.value || "en-ja";
@@ -2278,6 +2280,11 @@ function renderFlashcardDerivRowsHtml(title, rows) {
   `;
 }
 
+function renderMeaningLinesHtml(meanings) {
+  const list = Array.isArray(meanings) ? meanings : splitMeanings(meanings);
+  return `<span class="fc-meaning-lines">${list.map((m) => `<span class="fc-meaning-line">${escapeHtml(m)}</span>`).join("")}</span>`;
+}
+
 function renderFlashcard(allowAutoSpeak = false) {
   const item = fcQueue[fcIndex];
   if (!item) return;
@@ -2317,7 +2324,7 @@ function renderFlashcard(allowAutoSpeak = false) {
       }
       if (hintFront) hintFront.textContent = "タップで裏面をめくる";
     } else if (fcFormat === "deriv-ja-en" && d) {
-      wordFront.textContent = d.meaning;
+      wordFront.innerHTML = renderMeaningLinesHtml(splitMeanings(d.meaning));
       wordFront.classList.add("is-ja");
       if (frontSub) {
         frontSub.textContent = `${d.pos ? `[${d.pos}] ` : ""}${formatDerivOriginLabel(d, item)}`;
@@ -2325,7 +2332,7 @@ function renderFlashcard(allowAutoSpeak = false) {
       }
       if (hintFront) hintFront.textContent = "タップで裏面をめくる";
     } else if (fcFormat === "ja-en") {
-      wordFront.textContent = item.meanings.join(" ／ ");
+      wordFront.innerHTML = renderMeaningLinesHtml(item.meanings);
       wordFront.classList.add("is-ja");
       if (frontSub) { frontSub.textContent = ""; frontSub.classList.add("hidden"); }
       if (hintFront) hintFront.textContent = "タップで裏面をめくる";
@@ -2354,7 +2361,7 @@ function renderFlashcard(allowAutoSpeak = false) {
       posBack.textContent = d.pos || "";
       posBack.classList.toggle("hidden", !d.pos);
     }
-    if ($("#fcMeaningBack")) $("#fcMeaningBack").textContent = d.meaning;
+    if ($("#fcMeaningBack")) $("#fcMeaningBack").innerHTML = renderMeaningLinesHtml(splitMeanings(d.meaning));
     if (noteBack) { noteBack.textContent = ""; noteBack.classList.add("hidden"); }
     if (exBack) { exBack.innerHTML = ""; exBack.classList.add("hidden"); }
     if (derivBack) {
@@ -2374,7 +2381,7 @@ function renderFlashcard(allowAutoSpeak = false) {
       posBack.textContent = item.pos || "";
       posBack.classList.toggle("hidden", !item.pos);
     }
-    if ($("#fcMeaningBack")) $("#fcMeaningBack").textContent = item.meanings.join(" ／ ");
+    if ($("#fcMeaningBack")) $("#fcMeaningBack").innerHTML = renderMeaningLinesHtml(item.meanings);
     if (noteBack) {
       noteBack.textContent = item.note || "";
       noteBack.classList.toggle("hidden", !item.note);
@@ -2757,7 +2764,7 @@ function renderSpellInputBox(markResult = null) {
 
 function handleSpellKeyInput(ch) {
   if (spellJudged) return;
-  if (spellTypedRest.length >= 24) return;
+  if (spellTypedRest.length >= 32) return;
   spellTypedRest += ch.toLowerCase();
   renderSpellInputBox(null);
 }
@@ -3536,7 +3543,7 @@ function renderBattleQuestion() {
 
 function handleBattleKeyInput(ch) {
   if (battleSession.answeredCurrent) return;
-  if (battleSpellTypedRest.length >= 24) return;
+  if (battleSpellTypedRest.length >= 32) return;
   battleSpellTypedRest += ch.toLowerCase();
   renderBattleSpellBox(null);
 }
@@ -4008,7 +4015,7 @@ function renderSettingsView() {
   if ($("#setKeepPosOnRed")) $("#setKeepPosOnRed").checked = Boolean(prefs.keepPosOnRed);
   if ($("#setFontSize")) $("#setFontSize").value = prefs.fontSize || "md";
   if ($("#setFontFamily")) $("#setFontFamily").value = prefs.fontFamily || "sans";
-  if ($("#setTheme")) $("#setTheme").value = prefs.theme || "mist";
+  if ($("#setTheme")) $("#setTheme").value = THEME_COLORS[prefs.theme] ? prefs.theme : "mist";
 }
 
 function renderAll() {
@@ -4503,7 +4510,7 @@ function bindEvents() {
 
     // 1) 確認テストのタイピング入力中
     if (activeTab === "study" && !$("#quizStage")?.classList.contains("hidden") && !$("#quizSpellBox")?.classList.contains("hidden")) {
-      if (/^[a-zA-Z]$/.test(e.key) && !spellJudged) {
+      if (/^[a-zA-Z ]$/.test(e.key) && !spellJudged) {
         e.preventDefault();
         handleSpellKeyInput(e.key);
       } else if (e.key === "Backspace" && !spellJudged) {
@@ -4519,7 +4526,7 @@ function bindEvents() {
 
     // 2) リアルタイム対戦のタイピング入力中
     if (activeTab === "battle" && !$("#battlePlayStage")?.classList.contains("hidden")) {
-      if (/^[a-zA-Z]$/.test(e.key) && !battleSession.answeredCurrent) {
+      if (/^[a-zA-Z ]$/.test(e.key) && !battleSession.answeredCurrent) {
         e.preventDefault();
         handleBattleKeyInput(e.key);
       } else if (e.key === "Backspace" && !battleSession.answeredCurrent) {
@@ -4616,8 +4623,13 @@ function bindEvents() {
       e.stopPropagation();
       const item = fcQueue[fcIndex];
       if (!item) return;
-      setWordLevel(item.no, Number(btn.dataset.rate));
-      advanceFlashcardNext();
+      const lv = Number(btn.dataset.rate);
+      setWordLevel(item.no, lv);
+      const dotFront = $("#fcDotFront");
+      if (dotFront) dotFront.className = `dot lv-${lv}`;
+      $$("#fcBack [data-rate]").forEach((b) => {
+        b.classList.toggle("selected", Number(b.dataset.rate) === lv);
+      });
     });
   });
   $("#fcPrevBtn")?.addEventListener("click", () => {
