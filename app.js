@@ -88,6 +88,8 @@ const DEFAULT_STATE = {
   streaks: {}, // { [no]: number } 見出し語の確認テストでの連続正解数
   derivLevels: {}, // { [dKey]: 0 | 1 | 2 | 3 } 派生語・関連語の独立した習熟度
   derivStreaks: {}, // { [dKey]: number } 派生語・関連語の連続正解数
+  exampleLevels: {}, // { [exKey]: 0 | 1 | 2 | 3 } 例文の独立した習熟度
+  exampleStreaks: {}, // { [exKey]: number } 例文の連続正解数
   studyLog: {}, // { [YYYY-MM-DD]: number } 日別学習単語数（カレンダー用）
   studiedIdsToday: [],
   studiedDate: "",
@@ -357,12 +359,15 @@ function loadLocalState() {
       const parsed = JSON.parse(raw);
       const normalizedLevels = extractNormalizedLevelsMap(parsed);
       const normalizedDerivLevels = extractNormalizedDerivLevelsMap(parsed);
+      const normalizedExampleLevels = extractNormalizedExampleLevelsMap(parsed);
       state = {
         ...DEFAULT_STATE,
         ...parsed,
         levels: Object.keys(normalizedLevels).length > 0 ? normalizedLevels : (parsed.levels || {}),
         derivLevels: Object.keys(normalizedDerivLevels).length > 0 ? normalizedDerivLevels : (parsed.derivLevels || {}),
         derivStreaks: (parsed.derivStreaks && typeof parsed.derivStreaks === "object") ? parsed.derivStreaks : {},
+        exampleLevels: Object.keys(normalizedExampleLevels).length > 0 ? normalizedExampleLevels : (parsed.exampleLevels || {}),
+        exampleStreaks: (parsed.exampleStreaks && typeof parsed.exampleStreaks === "object") ? parsed.exampleStreaks : {},
         friendId: ensureFriendId(parsed.friendId || parsed.friendCode)
       };
     } else {
@@ -381,7 +386,9 @@ function saveLocalState(markUpdated = true) {
       ...state,
       ratings: state.levels || {},
       derivLevels: state.derivLevels || {},
-      derivStreaks: state.derivStreaks || {}
+      derivStreaks: state.derivStreaks || {},
+      exampleLevels: state.exampleLevels || {},
+      exampleStreaks: state.exampleStreaks || {}
     };
     localStorage.setItem(STORAGE_KEYS.STATE, JSON.stringify(toStore));
   } catch (_) {}
@@ -414,6 +421,15 @@ function getDerivLevel(dKey) {
   return Math.max(0, Math.min(3, Number(state.derivLevels?.[dKey] || 0)));
 }
 
+function makeExampleKey(no, rawEn) {
+  return `${Number(no)}::${String(rawEn || "").trim()}`;
+}
+
+function getExampleLevel(exKey) {
+  if (!exKey) return 0;
+  return Math.max(0, Math.min(3, Number(state.exampleLevels?.[exKey] || 0)));
+}
+
 function recordStudiedItemToday(studyKey) {
   normalizeDailyState();
   const today = todayKey();
@@ -442,6 +458,15 @@ function setDerivLevel(dKey, lv) {
   if (!state.derivLevels || typeof state.derivLevels !== "object") state.derivLevels = {};
   state.derivLevels[String(dKey)] = clamped;
   recordStudiedItemToday(`d:${dKey}`);
+  saveLocalState(true);
+}
+
+function setExampleLevel(exKey, lv) {
+  if (!exKey) return;
+  const clamped = Math.max(0, Math.min(3, Number(lv) || 0));
+  if (!state.exampleLevels || typeof state.exampleLevels !== "object") state.exampleLevels = {};
+  state.exampleLevels[String(exKey)] = clamped;
+  recordStudiedItemToday(`e:${exKey}`);
   saveLocalState(true);
 }
 
@@ -519,7 +544,7 @@ function buildExamplesMap(rows) {
     if (!rawEn) return;
     const cleanEn = rawEn.replace(/\[\[([^\]]+)\]\]/g, "$1");
     if (!examplesMap.has(no)) examplesMap.set(no, []);
-    examplesMap.get(no).push({ rawEn, en: cleanEn, ja });
+    examplesMap.get(no).push({ rawEn, en: cleanEn, ja, exKey: makeExampleKey(no, rawEn) });
   });
 }
 
@@ -577,7 +602,8 @@ function normalizeWords(rows) {
         examplesMap.set(no, [{
           rawEn: inlinePhrase,
           en: inlinePhrase.replace(/\[\[([^\]]+)\]\]/g, "$1"),
-          ja: ""
+          ja: "",
+          exKey: makeExampleKey(no, inlinePhrase)
         }]);
       }
 
@@ -878,11 +904,23 @@ function extractNormalizedDerivLevelsMap(remote) {
   return out;
 }
 
+function extractNormalizedExampleLevelsMap(remote) {
+  const out = {};
+  if (remote?.exampleLevels && typeof remote.exampleLevels === "object") {
+    for (const [k, v] of Object.entries(remote.exampleLevels)) {
+      const n = Number(v);
+      if (!Number.isNaN(n)) out[k] = Math.max(0, Math.min(3, n));
+    }
+  }
+  return out;
+}
+
 function applyRemoteSnapshotToState(remote, uid, isInitialLogin = false) {
   const sameOwner = !state.ownerUid || state.ownerUid === uid;
   const baseLocal = sameOwner ? state : structuredClone(DEFAULT_STATE);
   const remoteCombinedLevels = extractNormalizedLevelsMap(remote);
   const remoteDerivLevels = extractNormalizedDerivLevelsMap(remote);
+  const remoteExampleLevels = extractNormalizedExampleLevelsMap(remote);
   const localUpdated = Number(baseLocal.updatedAt || 0);
   const remoteUpdated = Number(remote.updatedAt || 0);
   const preferLocalOnConflict = sameOwner && localUpdated > remoteUpdated;
@@ -902,6 +940,14 @@ function applyRemoteSnapshotToState(remote, uid, isInitialLogin = false) {
   const mergedDerivStreaks = preferLocalOnConflict
     ? { ...(remote.derivStreaks || {}), ...(baseLocal.derivStreaks || {}) }
     : { ...(baseLocal.derivStreaks || {}), ...(remote.derivStreaks || {}) };
+
+  const mergedExampleLevels = preferLocalOnConflict
+    ? { ...remoteExampleLevels, ...(baseLocal.exampleLevels || {}) }
+    : { ...(baseLocal.exampleLevels || {}), ...remoteExampleLevels };
+
+  const mergedExampleStreaks = preferLocalOnConflict
+    ? { ...(remote.exampleStreaks || {}), ...(baseLocal.exampleStreaks || {}) }
+    : { ...(baseLocal.exampleStreaks || {}), ...(remote.exampleStreaks || {}) };
 
   const mergedLog = { ...(baseLocal.studyLog || {}), ...(remote.studyLog || {}) };
   Object.keys(mergedLog).forEach((k) => {
@@ -924,6 +970,8 @@ function applyRemoteSnapshotToState(remote, uid, isInitialLogin = false) {
     streaks: mergedStreaks,
     derivLevels: mergedDerivLevels,
     derivStreaks: mergedDerivStreaks,
+    exampleLevels: mergedExampleLevels,
+    exampleStreaks: mergedExampleStreaks,
     studyLog: mergedLog,
     studiedIdsToday: remote.studiedDate === todayKey()
       ? Array.from(new Set([...(baseLocal.studiedDate === todayKey() ? baseLocal.studiedIdsToday || [] : []), ...(remote.studiedIdsToday || [])]))
@@ -975,6 +1023,8 @@ async function pushCloudStateNow() {
       streaks: state.streaks || {},
       derivLevels: state.derivLevels || {},
       derivStreaks: state.derivStreaks || {},
+      exampleLevels: state.exampleLevels || {},
+      exampleStreaks: state.exampleStreaks || {},
       studyLog: state.studyLog || {},
       studiedIdsToday: state.studiedIdsToday || [],
       studiedDate: state.studiedDate || todayKey(),
@@ -1016,10 +1066,13 @@ async function syncBidirectionalNow() {
       const remote = snap.data();
       const remoteCombinedLevels = extractNormalizedLevelsMap(remote);
       const remoteDerivLevels = extractNormalizedDerivLevelsMap(remote);
+      const remoteExampleLevels = extractNormalizedExampleLevelsMap(remote);
       const mergedLevels = { ...remoteCombinedLevels, ...(state.levels || {}) };
       const mergedStreaks = { ...(remote.streaks || {}), ...(state.streaks || {}) };
       const mergedDerivLevels = { ...remoteDerivLevels, ...(state.derivLevels || {}) };
       const mergedDerivStreaks = { ...(remote.derivStreaks || {}), ...(state.derivStreaks || {}) };
+      const mergedExampleLevels = { ...remoteExampleLevels, ...(state.exampleLevels || {}) };
+      const mergedExampleStreaks = { ...(remote.exampleStreaks || {}), ...(state.exampleStreaks || {}) };
       const mergedLog = { ...(remote.studyLog || {}), ...(state.studyLog || {}) };
       Object.keys(mergedLog).forEach((k) => {
         mergedLog[k] = Math.max(Number(remote.studyLog?.[k] || 0), Number(state.studyLog?.[k] || 0));
@@ -1028,6 +1081,8 @@ async function syncBidirectionalNow() {
       state.streaks = mergedStreaks;
       state.derivLevels = mergedDerivLevels;
       state.derivStreaks = mergedDerivStreaks;
+      state.exampleLevels = mergedExampleLevels;
+      state.exampleStreaks = mergedExampleStreaks;
       state.studyLog = mergedLog;
       if (!state.nickname && remote.nickname) state.nickname = remote.nickname;
       if (remote.friendId) state.friendId = ensureFriendId(remote.friendId);
@@ -1450,10 +1505,27 @@ function computeDerivStats(derivLevelsMap = state.derivLevels) {
   return { total, lv0, lv1, lv2, lv3, pct };
 }
 
+function computeExampleStats(exampleLevelsMap = state.exampleLevels) {
+  let total = 0, lv0 = 0, lv1 = 0, lv2 = 0, lv3 = 0;
+  examplesMap.forEach((arr) => {
+    arr.forEach((ex) => {
+      total++;
+      const lv = Math.max(0, Math.min(3, Number(exampleLevelsMap?.[ex.exKey] || 0)));
+      if (lv === 3) lv3++;
+      else if (lv === 2) lv2++;
+      else if (lv === 1) lv1++;
+      else lv0++;
+    });
+  });
+  const pct = total > 0 ? Math.round((lv3 / total) * 100) : 0;
+  return { total, lv0, lv1, lv2, lv3, pct };
+}
+
 function renderProgressView() {
   normalizeDailyState();
   const stats = computeStats(wordsData);
   const derivStats = computeDerivStats(state.derivLevels);
+  const exampleStats = computeExampleStats(state.exampleLevels);
 
   const totalCountEl = $("#progTotalCount");
   if (totalCountEl) totalCountEl.textContent = `全 ${stats.total.toLocaleString()} 語`;
@@ -1463,6 +1535,10 @@ function renderProgressView() {
   const derivTotalEl = $("#progDerivTotalCount");
   if (derivTotalEl) derivTotalEl.textContent = `全 ${derivStats.total.toLocaleString()} 件`;
   renderDonutAndLegend("#progDerivDonutSvg", "#progDerivMasteryPct", "#progDerivLegend", derivStats);
+
+  const exTotalEl = $("#progExampleTotalCount");
+  if (exTotalEl) exTotalEl.textContent = `全 ${exampleStats.total.toLocaleString()} 文`;
+  renderDonutAndLegend("#progExampleDonutSvg", "#progExampleMasteryPct", "#progExampleLegend", exampleStats);
 
   const todayEl = $("#progTodayCount");
   const streakEl = $("#progStreakDays");
@@ -1567,10 +1643,16 @@ function buildVocabDisplayData() {
   }
 
   if (vocabContentType === "example") {
-    const baseWords = getFilteredVocab(hasSearch);
+    const rangeWords = hasSearch
+      ? wordsData
+      : wordsData.filter((w) => w.no >= s && w.no <= e);
     const exItems = [];
-    baseWords.forEach((w) => {
+    rangeWords.forEach((w) => {
       (examplesMap.get(w.no) || []).forEach((ex, idx) => {
+        if (vocabSelectedLevels.size > 0) {
+          const elv = String(getExampleLevel(ex.exKey));
+          if (!vocabSelectedLevels.has(elv)) return;
+        }
         if (hasSearch) {
           const hit =
             ex.en.toLowerCase().includes(q) ||
@@ -1626,6 +1708,7 @@ function buildVocabListenQueue() {
   if (display.mode === "example") {
     return display.items.map(({ w, ex }) => ({
       no: w.no,
+      _exKey: ex.exKey,
       pos: w.pos || "",
       word: buildExampleSpeechText(ex.rawEn, false),
       phonetic: `見出し語: ${w.word}`,
@@ -1783,13 +1866,13 @@ function renderVocabList(display = buildVocabDisplayData()) {
     }).join("");
   } else if (mode === "example") {
     container.innerHTML = items.map(({ key, w, ex }) => {
-      const lv = Number(state.levels?.[w.no] || 0);
+      const lv = getExampleLevel(ex.exKey);
       const speakSentence = buildExampleSpeechText(ex.rawEn, false);
       const isOpen = openKeys.has(String(key)) ? " open" : "";
       return `
         <article class="vocab-item${isOpen}" data-item-key="${escapeHtml(key)}" data-no="${w.no}">
           <div class="vocab-row">
-            <button type="button" class="vocab-dot-btn" data-cycle-no="${w.no}" aria-label="習熟度を変更（現在: ${levelNames[lv]}）">
+            <button type="button" class="vocab-dot-btn" data-cycle-ex="${escapeHtml(ex.exKey)}" aria-label="例文の習熟度を変更（現在: ${levelNames[lv]}）">
               <span class="dot lv-${lv}"></span>
             </button>
             <div class="vocab-left">
@@ -1814,13 +1897,14 @@ function renderVocabList(display = buildVocabDisplayData()) {
             <div class="acc-top">
               <div class="acc-meta">
                 <span>見出し語: ${escapeHtml(w.word)}（${escapeHtml(w.meanings[0] || "")}）</span>
+                <span>現在: ${levelNames[lv]}</span>
               </div>
               <button type="button" class="audio-pill" data-speak-word="${escapeHtml(speakSentence)}" aria-label="発音">${speakerIcon}</button>
             </div>
             <div class="listen-rate-row" style="margin-top:10px;">
-              <button type="button" class="rate-btn lv-1-btn${lv === 1 ? " selected" : ""}" data-vocab-rate="1" data-no="${w.no}">苦手</button>
-              <button type="button" class="rate-btn lv-2-btn${lv === 2 ? " selected" : ""}" data-vocab-rate="2" data-no="${w.no}">うろ覚え</button>
-              <button type="button" class="rate-btn lv-3-btn${lv === 3 ? " selected" : ""}" data-vocab-rate="3" data-no="${w.no}">定着</button>
+              <button type="button" class="rate-btn lv-1-btn${lv === 1 ? " selected" : ""}" data-vocab-ex-rate="1" data-ex-key="${escapeHtml(ex.exKey)}">苦手</button>
+              <button type="button" class="rate-btn lv-2-btn${lv === 2 ? " selected" : ""}" data-vocab-ex-rate="2" data-ex-key="${escapeHtml(ex.exKey)}">うろ覚え</button>
+              <button type="button" class="rate-btn lv-3-btn${lv === 3 ? " selected" : ""}" data-vocab-ex-rate="3" data-ex-key="${escapeHtml(ex.exKey)}">定着</button>
             </div>
           </div>
         </article>
@@ -1840,10 +1924,22 @@ function renderVocabList(display = buildVocabDisplayData()) {
         ? `
           <div class="acc-block">
             <span class="acc-label">フレーズ・例文</span>
-            ${exList.map((ex) => `
-              <p class="acc-text">${formatExampleHighlightedHtml(ex.rawEn)}</p>
-              ${ex.ja ? `<p class="acc-text sub-label" style="margin-bottom:6px;">${escapeHtml(ex.ja)}</p>` : ""}
-            `).join("")}
+            <div class="deriv-list">
+              ${exList.map((ex) => {
+                const elv = getExampleLevel(ex.exKey);
+                return `
+                  <div class="deriv-row" style="align-items:flex-start;">
+                    <button type="button" class="deriv-dot-btn" style="margin-top:2px;" data-cycle-ex="${escapeHtml(ex.exKey)}" aria-label="例文の習熟度を変更（現在: ${levelNames[elv]}）">
+                      <span class="dot lv-${elv}"></span>
+                    </button>
+                    <div style="flex:1;min-width:0;">
+                      <p class="acc-text" style="margin:0;">${formatExampleHighlightedHtml(ex.rawEn)}</p>
+                      ${ex.ja ? `<p class="acc-text sub-label" style="margin:2px 0 4px;">${escapeHtml(ex.ja)}</p>` : ""}
+                    </div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
           </div>
         `
         : "";
@@ -1851,13 +1947,13 @@ function renderVocabList(display = buildVocabDisplayData()) {
       const derivativesHtml = derivList.length
         ? `
           <div class="acc-block">
-            <span class="acc-label">派生語・関連語（ドットタップで個別に習熟度切替）</span>
+            <span class="acc-label">派生語・関連語</span>
             <div class="deriv-list">
               ${derivList.map((d) => {
                 const dlv = getDerivLevel(d.dKey);
                 return `
                   <div class="deriv-row">
-                    <button type="button" class="deriv-dot-btn" data-cycle-deriv="${escapeHtml(d.dKey)}" aria-label="${escapeHtml(d.word)} の習熟度を変更（現在: ${levelNames[dlv]}）" title="タップで派生語の習熟度切替（現在: ${levelNames[dlv]}）">
+                    <button type="button" class="deriv-dot-btn" data-cycle-deriv="${escapeHtml(d.dKey)}" aria-label="${escapeHtml(d.word)} の習熟度を変更（現在: ${levelNames[dlv]}）">
                       <span class="dot lv-${dlv}"></span>
                     </button>
                     ${d.pos ? `<span class="pos-badge">${escapeHtml(d.pos)}</span>` : ""}
@@ -1944,6 +2040,18 @@ function renderVocabList(display = buildVocabDisplayData()) {
     });
   });
 
+  container.querySelectorAll("[data-cycle-ex]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const exKey = btn.dataset.cycleEx;
+      if (!exKey) return;
+      const cur = getExampleLevel(exKey);
+      const next = (cur + 1) % 4;
+      setExampleLevel(exKey, next);
+      renderVocabView();
+    });
+  });
+
   container.querySelectorAll("[data-vocab-rate]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -1961,6 +2069,17 @@ function renderVocabList(display = buildVocabDisplayData()) {
       const lv = Number(btn.dataset.vocabDerivRate);
       if (!dKey) return;
       setDerivLevel(dKey, lv);
+      renderVocabView();
+    });
+  });
+
+  container.querySelectorAll("[data-vocab-ex-rate]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const exKey = btn.dataset.exKey;
+      const lv = Number(btn.dataset.vocabExRate);
+      if (!exKey) return;
+      setExampleLevel(exKey, lv);
       renderVocabView();
     });
   });
@@ -2079,8 +2198,12 @@ function renderListenStep(triggerAudio = true) {
 
   const total = listenState.queue.length;
   const idx = listenState.index;
-  const lv = item._derivKey ? getDerivLevel(item._derivKey) : Number(state.levels?.[item.no] || 0);
-  const exList = item._derivKey ? [] : (examplesMap.get(item.no) || []);
+  const lv = item._derivKey
+    ? getDerivLevel(item._derivKey)
+    : item._exKey
+      ? getExampleLevel(item._exKey)
+      : Number(state.levels?.[item.no] || 0);
+  const exList = (item._derivKey || item._exKey) ? [] : (examplesMap.get(item.no) || []);
   const ex = exList[0] || null;
 
   const counterEl = $("#listenCounter");
@@ -2276,6 +2399,11 @@ function buildStudyCandidates() {
     (currentStudyMode === "quiz" && qFmt === "derivative-type") ||
     (currentStudyMode === "paper" && pFmt === "derivative");
 
+  const isExampleStudy =
+    (currentStudyMode === "flashcard" && fFmt === "example") ||
+    (currentStudyMode === "quiz" && qFmt === "example-type") ||
+    (currentStudyMode === "paper" && pFmt === "example");
+
   // 派生語モード時は派生語自身の独立した習熟度（derivLevels）で絞り込む
   if (isDerivStudy) {
     const rangeWords = wordsData.filter((w) => w.no >= s && w.no <= e);
@@ -2289,6 +2417,25 @@ function buildStudyCandidates() {
           if (!studySelectedLevels.has(dlv)) return;
         }
         expanded.push({ ...w, _deriv: d, _derivKey: d.dKey, _qKey: d.dKey });
+      });
+    });
+    if (currentStudyMode === "quiz" || currentStudyMode === "paper" || order === "random") {
+      expanded = shuffleArray(expanded);
+    }
+    return expanded;
+  }
+
+  // 例文モード時は例文自身の独立した習熟度（exampleLevels）で絞り込む
+  if (isExampleStudy) {
+    const rangeWords = wordsData.filter((w) => w.no >= s && w.no <= e);
+    let expanded = [];
+    rangeWords.forEach((w) => {
+      (examplesMap.get(w.no) || []).forEach((ex) => {
+        if (studySelectedLevels.size > 0) {
+          const elv = String(getExampleLevel(ex.exKey));
+          if (!studySelectedLevels.has(elv)) return;
+        }
+        expanded.push({ ...w, _ex: ex, _exKey: ex.exKey, _qKey: ex.exKey });
       });
     });
     if (currentStudyMode === "quiz" || currentStudyMode === "paper" || order === "random") {
@@ -2423,7 +2570,7 @@ function getFlashcardFrontAudioText(item) {
   if ((fcFormat === "deriv-en-ja" || fcFormat === "deriv-ja-en") && item._deriv) {
     return cleanDerivativeSpeechWord(item._deriv.word) || item.word;
   }
-  const ex = (examplesMap.get(item.no) || [])[0] || null;
+  const ex = item._ex || (examplesMap.get(item.no) || [])[0] || null;
   if (fcFormat === "example" && ex) {
     return buildExampleSpeechText(ex.rawEn, true);
   }
@@ -2435,7 +2582,7 @@ function getFlashcardBackAudioText(item) {
   if ((fcFormat === "deriv-en-ja" || fcFormat === "deriv-ja-en") && item._deriv) {
     return cleanDerivativeSpeechWord(item._deriv.word) || item.word;
   }
-  const ex = (examplesMap.get(item.no) || [])[0] || null;
+  const ex = item._ex || (examplesMap.get(item.no) || [])[0] || null;
   if (fcFormat === "example" && ex) {
     return buildExampleSpeechText(ex.rawEn, false);
   }
@@ -2471,11 +2618,13 @@ function renderFlashcard(allowAutoSpeak = false) {
 
   const isDerivMode = fcFormat === "deriv-en-ja" || fcFormat === "deriv-ja-en";
   const d = isDerivMode ? item._deriv : null;
+  const exList = examplesMap.get(item.no) || [];
+  const ex = item._ex || exList[0] || null;
   const lv = (isDerivMode && (item._derivKey || d?.dKey))
     ? getDerivLevel(item._derivKey || d.dKey)
-    : Number(state.levels?.[item.no] || 0);
-  const exList = examplesMap.get(item.no) || [];
-  const ex = exList[0] || null;
+    : (fcFormat === "example" && (item._exKey || ex?.exKey))
+      ? getExampleLevel(item._exKey || ex.exKey)
+      : Number(state.levels?.[item.no] || 0);
   const allDerivs = derivativesMap.get(item.no) || [];
 
   const counterEl = $("#fcCounter");
@@ -2638,17 +2787,20 @@ function advanceFlashcardNext() {
   }
 }
 
-/* ---------- 確認テスト＆連続正解昇格ロジック（未学習の初回分類＆派生語独立管理対応） ---------- */
-function applyQuizResultToMastery(no, isCorrect, derivKey = "") {
+/* ---------- 確認テスト＆連続正解昇格ロジック（未学習の初回分類＆派生語・例文独立管理対応） ---------- */
+function applyQuizResultToMastery(no, isCorrect, derivKey = "", exKey = "") {
   const isDeriv = Boolean(derivKey);
-  const key = isDeriv ? String(derivKey) : String(no);
+  const isExample = !isDeriv && Boolean(exKey);
+  const key = isDeriv ? String(derivKey) : isExample ? String(exKey) : String(no);
   if (!state.levels) state.levels = {};
   if (!state.streaks) state.streaks = {};
   if (!state.derivLevels) state.derivLevels = {};
   if (!state.derivStreaks) state.derivStreaks = {};
+  if (!state.exampleLevels) state.exampleLevels = {};
+  if (!state.exampleStreaks) state.exampleStreaks = {};
 
-  const levelsMap = isDeriv ? state.derivLevels : state.levels;
-  const streaksMap = isDeriv ? state.derivStreaks : state.streaks;
+  const levelsMap = isDeriv ? state.derivLevels : isExample ? state.exampleLevels : state.levels;
+  const streaksMap = isDeriv ? state.derivStreaks : isExample ? state.exampleStreaks : state.streaks;
 
   const prevLv = Number(levelsMap[key] || 0);
   let nextLv = prevLv;
@@ -2683,10 +2835,12 @@ function applyQuizResultToMastery(no, isCorrect, derivKey = "") {
   streaksMap[key] = streak;
   if (isDeriv) {
     setDerivLevel(derivKey, nextLv);
+  } else if (isExample) {
+    setExampleLevel(exKey, nextLv);
   } else {
     setWordLevel(no, nextLv);
   }
-  return { isCorrect, prevLv, nextLv, streak, promoted, demoted, initialClassified, isDeriv };
+  return { isCorrect, prevLv, nextLv, streak, promoted, demoted, initialClassified, isDeriv, isExample };
 }
 
 function renderStreakPill(el, info) {
@@ -2801,7 +2955,7 @@ function formatDerivOriginLabel(d, parentWordObj) {
 
 function buildTypingSpecForExample(item, showFirstChar = true) {
   const exList = examplesMap.get(item.no) || [];
-  const ex = exList[Math.floor(Math.random() * exList.length)] || null;
+  const ex = item._ex || exList[Math.floor(Math.random() * exList.length)] || null;
   if (!ex) {
     const fallback = buildTypingSpecForWord(item.word, showFirstChar);
     return {
@@ -3005,7 +3159,8 @@ function evaluateSpellSubmission() {
   const fullNormalized = (spellFirstChar + spellTypedRest).replace(/[^a-zA-Z]/g, "").toLowerCase();
   const isCorrect = spellAcceptedNormalized.includes(fullNormalized);
   const derivKey = quizFormat === "derivative-type" ? (item._derivKey || item._deriv?.dKey || "") : "";
-  const streakInfo = applyQuizResultToMastery(item.no, isCorrect, derivKey);
+  const exKey = quizFormat === "example-type" ? (item._exKey || item._ex?.exKey || "") : "";
+  const streakInfo = applyQuizResultToMastery(item.no, isCorrect, derivKey, exKey);
 
   quizAnswers[getQuizItemKey(item)] = { correct: isCorrect, level: streakInfo.nextLv };
 
@@ -3202,7 +3357,7 @@ function getPaperItemKey(item) {
 }
 
 function getPaperQuestionData(item) {
-  const ex = (examplesMap.get(item.no) || [])[0] || null;
+  const ex = item._ex || (examplesMap.get(item.no) || [])[0] || null;
   if (paperFormat === "ja-en") {
     return {
       pos: item.pos || "",
@@ -3302,7 +3457,8 @@ function finishPaperScoring() {
     paperMarks[key] = isOk;
     if (isOk) correctCount++;
     const derivKey = paperFormat === "derivative" ? (item._derivKey || item._deriv?.dKey || "") : "";
-    applyQuizResultToMastery(item.no, isOk, derivKey);
+    const exKey = paperFormat === "example" ? (item._exKey || item._ex?.exKey || "") : "";
+    applyQuizResultToMastery(item.no, isOk, derivKey, exKey);
   });
 
   const total = paperQueue.length;
@@ -5089,6 +5245,8 @@ function bindEvents() {
       const newLv = Number(btn.dataset.listenRate);
       if (item._derivKey) {
         setDerivLevel(item._derivKey, newLv);
+      } else if (item._exKey) {
+        setExampleLevel(item._exKey, newLv);
       } else {
         setWordLevel(item.no, newLv);
       }
@@ -5269,8 +5427,11 @@ function bindEvents() {
       const lv = Number(btn.dataset.rate);
       const isDerivMode = fcFormat === "deriv-en-ja" || fcFormat === "deriv-ja-en";
       const dKey = isDerivMode ? (item._derivKey || item._deriv?.dKey || "") : "";
+      const exKey = fcFormat === "example" ? (item._exKey || item._ex?.exKey || "") : "";
       if (dKey) {
         setDerivLevel(dKey, lv);
+      } else if (exKey) {
+        setExampleLevel(exKey, lv);
       } else {
         setWordLevel(item.no, lv);
       }
