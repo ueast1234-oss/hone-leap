@@ -1096,7 +1096,7 @@
     <section id="view-progress" class="view">
       <div class="glass-card hero-card">
         <div class="hero-head">
-          <h2 class="section-heading" style="margin:0;">全体の定着度</h2>
+          <h2 class="section-heading" style="margin:0;">見出し語の定着度</h2>
           <span id="progTotalCount" class="range-pill">全 0 語</span>
         </div>
 
@@ -1119,6 +1119,22 @@
             <strong id="progStreakDays">0 日</strong>
           </div>
         </div>
+      </div>
+
+      <div class="glass-card hero-card">
+        <div class="hero-head">
+          <h2 class="section-heading" style="margin:0;">派生語・関連語の定着度</h2>
+          <span id="progDerivTotalCount" class="range-pill">全 0 件</span>
+        </div>
+
+        <div class="donut-wrap">
+          <svg id="progDerivDonutSvg" class="donut-svg" viewBox="0 0 120 120"></svg>
+          <div class="donut-center">
+            <span class="donut-label">定着</span>
+            <strong id="progDerivMasteryPct" class="donut-pct">0%</strong>
+          </div>
+        </div>
+        <div id="progDerivLegend" class="legend-row"></div>
       </div>
 
       <!-- 月間学習カレンダー（記録画面） -->

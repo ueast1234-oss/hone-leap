@@ -83,8 +83,10 @@ const DEFAULT_STATE = {
   recoveryEmail: "",
   nickname: "",
   friendId: "",
-  levels: {}, // { [no]: 0 | 1 | 2 | 3 }
-  streaks: {}, // { [no]: number } 確認テストでの連続正解数（3回連続で評価1段階UP）
+  levels: {}, // { [no]: 0 | 1 | 2 | 3 } 見出し語の習熟度
+  streaks: {}, // { [no]: number } 見出し語の確認テストでの連続正解数
+  derivLevels: {}, // { [dKey]: 0 | 1 | 2 | 3 } 派生語・関連語の独立した習熟度
+  derivStreaks: {}, // { [dKey]: number } 派生語・関連語の連続正解数
   studyLog: {}, // { [YYYY-MM-DD]: number } 日別学習単語数（カレンダー用）
   studiedIdsToday: [],
   studiedDate: "",
@@ -218,6 +220,10 @@ let listenState = {
 
 // 対戦状態（スペリング早打ち：日本語→英語・例文・派生語 ＆ 1文字目表示切替対応）
 let battleRoomUnsub = null;
+let battleUsersUnsub = null;
+let battleRemoteRoomDoc = null;
+let battleRemoteUsersMap = new Map();
+let battleHostSeenOnce = false;
 let battleTimerId = null;
 let battleSpellFirstChar = "";
 let battleSpellTypedRest = "";
@@ -225,6 +231,9 @@ let battleSpellAccepted = [];
 let battleSpellDisplayAns = "";
 let battleSession = {
   roomCode: "",
+  sessionId: "",
+  hostId: "",
+  status: "waiting",
   isHost: false,
   localOnly: false,
   format: "ja-en",
@@ -346,10 +355,13 @@ function loadLocalState() {
     if (raw) {
       const parsed = JSON.parse(raw);
       const normalizedLevels = extractNormalizedLevelsMap(parsed);
+      const normalizedDerivLevels = extractNormalizedDerivLevelsMap(parsed);
       state = {
         ...DEFAULT_STATE,
         ...parsed,
         levels: Object.keys(normalizedLevels).length > 0 ? normalizedLevels : (parsed.levels || {}),
+        derivLevels: Object.keys(normalizedDerivLevels).length > 0 ? normalizedDerivLevels : (parsed.derivLevels || {}),
+        derivStreaks: (parsed.derivStreaks && typeof parsed.derivStreaks === "object") ? parsed.derivStreaks : {},
         friendId: ensureFriendId(parsed.friendId || parsed.friendCode)
       };
     } else {
@@ -364,7 +376,12 @@ function loadLocalState() {
 function saveLocalState(markUpdated = true) {
   if (markUpdated) state.updatedAt = Date.now();
   try {
-    const toStore = { ...state, ratings: state.levels || {} };
+    const toStore = {
+      ...state,
+      ratings: state.levels || {},
+      derivLevels: state.derivLevels || {},
+      derivStreaks: state.derivStreaks || {}
+    };
     localStorage.setItem(STORAGE_KEYS.STATE, JSON.stringify(toStore));
   } catch (_) {}
   if (markUpdated && firebaseReady && currentUser) {
@@ -387,21 +404,43 @@ function normalizeDailyState() {
   if (!calSelectedDate) calSelectedDate = today;
 }
 
-function setWordLevel(no, lv) {
-  const clamped = Math.max(0, Math.min(3, Number(lv) || 0));
-  state.levels[String(no)] = clamped;
+function makeDerivKey(no, word) {
+  return `${Number(no)}::${String(word || "").trim()}`;
+}
+
+function getDerivLevel(dKey) {
+  if (!dKey) return 0;
+  return Math.max(0, Math.min(3, Number(state.derivLevels?.[dKey] || 0)));
+}
+
+function recordStudiedItemToday(studyKey) {
   normalizeDailyState();
-  const key = String(no);
   const today = todayKey();
   if (!Array.isArray(state.studiedIdsToday)) state.studiedIdsToday = [];
-  if (!state.studiedIdsToday.includes(key)) {
-    state.studiedIdsToday.push(key);
+  if (!state.studiedIdsToday.includes(studyKey)) {
+    state.studiedIdsToday.push(studyKey);
     if (state.lastStudyDate !== today) {
       state.streakDays = state.lastStudyDate === yesterdayKey() ? (state.streakDays || 0) + 1 : 1;
       state.lastStudyDate = today;
     }
   }
   state.studyLog[today] = Math.max(Number(state.studyLog[today] || 0), state.studiedIdsToday.length);
+}
+
+function setWordLevel(no, lv) {
+  const clamped = Math.max(0, Math.min(3, Number(lv) || 0));
+  if (!state.levels || typeof state.levels !== "object") state.levels = {};
+  state.levels[String(no)] = clamped;
+  recordStudiedItemToday(String(no));
+  saveLocalState(true);
+}
+
+function setDerivLevel(dKey, lv) {
+  if (!dKey) return;
+  const clamped = Math.max(0, Math.min(3, Number(lv) || 0));
+  if (!state.derivLevels || typeof state.derivLevels !== "object") state.derivLevels = {};
+  state.derivLevels[String(dKey)] = clamped;
+  recordStudiedItemToday(`d:${dKey}`);
   saveLocalState(true);
 }
 
@@ -493,7 +532,7 @@ function buildDerivativesMap(rows) {
     // 意味が空欄の派生語も補完せずそのまま単語帳表示用に保持する
     if (!no || !word) return;
     if (!derivativesMap.has(no)) derivativesMap.set(no, []);
-    derivativesMap.get(no).push({ no, word, pos, meaning });
+    derivativesMap.get(no).push({ no, word, pos, meaning, dKey: makeDerivKey(no, word) });
   });
 }
 
@@ -671,6 +710,12 @@ async function initFirebaseIfAvailable() {
   return firebaseInitPromise;
 }
 
+let authInitialResolved = false;
+let authInitialResolveFn = null;
+const authInitialPromise = new Promise((resolve) => {
+  authInitialResolveFn = resolve;
+});
+
 async function startBackgroundFirebaseSync() {
   if (navigator.onLine === false) return false;
   try {
@@ -681,6 +726,31 @@ async function startBackgroundFirebaseSync() {
   } catch (_) {
     return false;
   }
+}
+
+async function ensureFirebaseAndAuthReady(timeoutMs = 3500) {
+  if (navigator.onLine === false) return false;
+  const ok = await startBackgroundFirebaseSync();
+  if (!ok || !firebaseReady || !db || !auth) return false;
+  if (!authInitialResolved) {
+    if (typeof auth.authStateReady === "function") {
+      try {
+        await Promise.race([
+          auth.authStateReady(),
+          new Promise((r) => setTimeout(r, timeoutMs))
+        ]);
+      } catch (_) {}
+    } else {
+      await Promise.race([
+        authInitialPromise,
+        new Promise((r) => setTimeout(r, timeoutMs))
+      ]);
+    }
+  }
+  if (!currentUser && auth.currentUser) {
+    currentUser = auth.currentUser;
+  }
+  return Boolean(firebaseReady && db && currentUser);
 }
 
 function isRealEmail(email) {
@@ -796,10 +866,22 @@ function extractNormalizedLevelsMap(remote) {
   return out;
 }
 
+function extractNormalizedDerivLevelsMap(remote) {
+  const out = {};
+  if (remote?.derivLevels && typeof remote.derivLevels === "object") {
+    for (const [k, v] of Object.entries(remote.derivLevels)) {
+      const n = Number(v);
+      if (!Number.isNaN(n)) out[k] = Math.max(0, Math.min(3, n));
+    }
+  }
+  return out;
+}
+
 function applyRemoteSnapshotToState(remote, uid, isInitialLogin = false) {
   const sameOwner = !state.ownerUid || state.ownerUid === uid;
   const baseLocal = sameOwner ? state : structuredClone(DEFAULT_STATE);
   const remoteCombinedLevels = extractNormalizedLevelsMap(remote);
+  const remoteDerivLevels = extractNormalizedDerivLevelsMap(remote);
   const localUpdated = Number(baseLocal.updatedAt || 0);
   const remoteUpdated = Number(remote.updatedAt || 0);
   const preferLocalOnConflict = sameOwner && localUpdated > remoteUpdated;
@@ -811,6 +893,14 @@ function applyRemoteSnapshotToState(remote, uid, isInitialLogin = false) {
   const mergedStreaks = preferLocalOnConflict
     ? { ...(remote.streaks || {}), ...(baseLocal.streaks || {}) }
     : { ...(baseLocal.streaks || {}), ...(remote.streaks || {}) };
+
+  const mergedDerivLevels = preferLocalOnConflict
+    ? { ...remoteDerivLevels, ...(baseLocal.derivLevels || {}) }
+    : { ...(baseLocal.derivLevels || {}), ...remoteDerivLevels };
+
+  const mergedDerivStreaks = preferLocalOnConflict
+    ? { ...(remote.derivStreaks || {}), ...(baseLocal.derivStreaks || {}) }
+    : { ...(baseLocal.derivStreaks || {}), ...(remote.derivStreaks || {}) };
 
   const mergedLog = { ...(baseLocal.studyLog || {}), ...(remote.studyLog || {}) };
   Object.keys(mergedLog).forEach((k) => {
@@ -831,6 +921,8 @@ function applyRemoteSnapshotToState(remote, uid, isInitialLogin = false) {
     friendId: ensureFriendId(remote.friendId || remote.friendCode || baseLocal.friendId),
     levels: mergedLevels,
     streaks: mergedStreaks,
+    derivLevels: mergedDerivLevels,
+    derivStreaks: mergedDerivStreaks,
     studyLog: mergedLog,
     studiedIdsToday: remote.studiedDate === todayKey()
       ? Array.from(new Set([...(baseLocal.studiedDate === todayKey() ? baseLocal.studiedIdsToday || [] : []), ...(remote.studiedIdsToday || [])]))
@@ -880,6 +972,8 @@ async function pushCloudStateNow() {
       levels: state.levels || {},
       ratings: state.levels || {},
       streaks: state.streaks || {},
+      derivLevels: state.derivLevels || {},
+      derivStreaks: state.derivStreaks || {},
       studyLog: state.studyLog || {},
       studiedIdsToday: state.studiedIdsToday || [],
       studiedDate: state.studiedDate || todayKey(),
@@ -920,14 +1014,19 @@ async function syncBidirectionalNow() {
     if (snap.exists()) {
       const remote = snap.data();
       const remoteCombinedLevels = extractNormalizedLevelsMap(remote);
+      const remoteDerivLevels = extractNormalizedDerivLevelsMap(remote);
       const mergedLevels = { ...remoteCombinedLevels, ...(state.levels || {}) };
       const mergedStreaks = { ...(remote.streaks || {}), ...(state.streaks || {}) };
+      const mergedDerivLevels = { ...remoteDerivLevels, ...(state.derivLevels || {}) };
+      const mergedDerivStreaks = { ...(remote.derivStreaks || {}), ...(state.derivStreaks || {}) };
       const mergedLog = { ...(remote.studyLog || {}), ...(state.studyLog || {}) };
       Object.keys(mergedLog).forEach((k) => {
         mergedLog[k] = Math.max(Number(remote.studyLog?.[k] || 0), Number(state.studyLog?.[k] || 0));
       });
       state.levels = mergedLevels;
       state.streaks = mergedStreaks;
+      state.derivLevels = mergedDerivLevels;
+      state.derivStreaks = mergedDerivStreaks;
       state.studyLog = mergedLog;
       if (!state.nickname && remote.nickname) state.nickname = remote.nickname;
       if (remote.friendId) state.friendId = ensureFriendId(remote.friendId);
@@ -960,6 +1059,11 @@ function subscribeUserDoc(uid) {
     if (!snap.exists()) return;
     if (snap.metadata.hasPendingWrites) return;
     const remote = snap.data();
+    // 対戦専用の battleState 更新のみで学習データの updatedAt が変化していない場合は対戦中UI再描画を抑制
+    const isPlayingBattle = activeTab === "battle" && !$("#battlePlayStage")?.classList.contains("hidden");
+    if (isPlayingBattle && Number(remote.updatedAt || 0) <= Number(state.updatedAt || 0)) {
+      return;
+    }
     applyRemoteSnapshotToState(remote, uid, false);
     lastSyncTimeStr = nowTimeHHMM();
     renderAll();
@@ -1038,6 +1142,10 @@ function setupAuthListeners() {
   authListenersBound = true;
   onAuthStateChanged(auth, async (user) => {
     currentUser = user;
+    if (!authInitialResolved) {
+      authInitialResolved = true;
+      if (authInitialResolveFn) authInitialResolveFn(user);
+    }
     if (user) {
       if (state.ownerUid && state.ownerUid !== user.uid) {
         state = structuredClone(DEFAULT_STATE);
@@ -1325,14 +1433,35 @@ function renderStudyCalendar() {
   }
 }
 
+function computeDerivStats(derivLevelsMap = state.derivLevels) {
+  let total = 0, lv0 = 0, lv1 = 0, lv2 = 0, lv3 = 0;
+  derivativesMap.forEach((arr) => {
+    arr.forEach((d) => {
+      total++;
+      const lv = Math.max(0, Math.min(3, Number(derivLevelsMap?.[d.dKey] || 0)));
+      if (lv === 3) lv3++;
+      else if (lv === 2) lv2++;
+      else if (lv === 1) lv1++;
+      else lv0++;
+    });
+  });
+  const pct = total > 0 ? Math.round((lv3 / total) * 100) : 0;
+  return { total, lv0, lv1, lv2, lv3, pct };
+}
+
 function renderProgressView() {
   normalizeDailyState();
   const stats = computeStats(wordsData);
+  const derivStats = computeDerivStats(state.derivLevels);
 
   const totalCountEl = $("#progTotalCount");
   if (totalCountEl) totalCountEl.textContent = `全 ${stats.total.toLocaleString()} 語`;
 
   renderDonutAndLegend("#progDonutSvg", "#progMasteryPct", "#progLegend", stats);
+
+  const derivTotalEl = $("#progDerivTotalCount");
+  if (derivTotalEl) derivTotalEl.textContent = `全 ${derivStats.total.toLocaleString()} 件`;
+  renderDonutAndLegend("#progDerivDonutSvg", "#progDerivMasteryPct", "#progDerivLegend", derivStats);
 
   const todayEl = $("#progTodayCount");
   const streakEl = $("#progStreakDays");
@@ -1413,10 +1542,12 @@ function wordMatchRank(text, q) {
 function buildVocabDisplayData() {
   const q = vocabSearchQuery.trim().toLowerCase();
   const hasSearch = q.length > 0;
-  // 検索キーワード入力時は範囲制限を外して全2,300語から検索可能にする
-  const baseWords = getFilteredVocab(hasSearch);
+  const s = Math.min(vocabMin, vocabMax);
+  const e = Math.max(vocabMin, vocabMax);
 
   if (vocabContentType === "main") {
+    // 検索キーワード入力時は範囲制限を外して全2,300語から検索可能にする
+    const baseWords = getFilteredVocab(hasSearch);
     if (!hasSearch) {
       return { mode: "main", unitLabel: "語", items: baseWords };
     }
@@ -1435,6 +1566,7 @@ function buildVocabDisplayData() {
   }
 
   if (vocabContentType === "example") {
+    const baseWords = getFilteredVocab(hasSearch);
     const exItems = [];
     baseWords.forEach((w) => {
       (examplesMap.get(w.no) || []).forEach((ex, idx) => {
@@ -1452,10 +1584,18 @@ function buildVocabDisplayData() {
     return { mode: "example", unitLabel: "文", items: exItems };
   }
 
+  // 派生語・対義語・類義語・熟語：見出し語とは独立した各派生語自身の習熟度（derivLevels）で絞り込む
+  const rangeWords = hasSearch
+    ? wordsData
+    : wordsData.filter((w) => w.no >= s && w.no <= e);
   const derivItems = [];
-  baseWords.forEach((w) => {
+  rangeWords.forEach((w) => {
     (derivativesMap.get(w.no) || []).forEach((d, idx) => {
       if (!matchesDerivativeSubFilter(d, vocabContentType)) return;
+      if (vocabSelectedLevels.size > 0) {
+        const dlv = String(getDerivLevel(d.dKey));
+        if (!vocabSelectedLevels.has(dlv)) return;
+      }
       if (hasSearch) {
         const hit =
           d.word.toLowerCase().includes(q) ||
@@ -1493,6 +1633,7 @@ function buildVocabListenQueue() {
   }
   return display.items.map(({ w, d }) => ({
     no: w.no,
+    _derivKey: d.dKey,
     pos: d.pos || "",
     word: cleanDerivativeSpeechWord(d.word) || d.word,
     phonetic: formatDerivOriginLabel(d, w),
@@ -1562,6 +1703,12 @@ function renderVocabList(display = buildVocabDisplayData()) {
   const container = $("#vocabList");
   if (!container) return;
 
+  const openKeys = new Set(
+    Array.from(container.querySelectorAll(".vocab-item.open"))
+      .map((el) => el.dataset.itemKey)
+      .filter(Boolean)
+  );
+
   const { mode, items } = display;
 
   if (!items.length) {
@@ -1588,12 +1735,13 @@ function renderVocabList(display = buildVocabDisplayData()) {
 
   if (mode === "deriv-group") {
     container.innerHTML = items.map(({ key, w, d }) => {
-      const lv = Number(state.levels?.[w.no] || 0);
+      const lv = getDerivLevel(d.dKey);
       const speakTarget = cleanDerivativeSpeechWord(d.word) || w.word;
+      const isOpen = openKeys.has(String(key)) ? " open" : "";
       return `
-        <article class="vocab-item" data-item-key="${escapeHtml(key)}" data-no="${w.no}">
+        <article class="vocab-item${isOpen}" data-item-key="${escapeHtml(key)}" data-no="${w.no}">
           <div class="vocab-row">
-            <button type="button" class="vocab-dot-btn" data-cycle-no="${w.no}" aria-label="習熟度を変更（現在: ${levelNames[lv]}）">
+            <button type="button" class="vocab-dot-btn" data-cycle-deriv="${escapeHtml(d.dKey)}" aria-label="習熟度を変更（現在: ${levelNames[lv]}）" title="タップで派生語の習熟度切替（現在: ${levelNames[lv]}）">
               <span class="dot lv-${lv}"></span>
             </button>
             <div class="vocab-left">
@@ -1624,9 +1772,9 @@ function renderVocabList(display = buildVocabDisplayData()) {
               <button type="button" class="audio-pill" data-speak-word="${escapeHtml(speakTarget)}" aria-label="発音">${speakerIcon}</button>
             </div>
             <div class="listen-rate-row" style="margin-top:10px;">
-              <button type="button" class="rate-btn lv-1-btn${lv === 1 ? " selected" : ""}" data-vocab-rate="1" data-no="${w.no}">苦手</button>
-              <button type="button" class="rate-btn lv-2-btn${lv === 2 ? " selected" : ""}" data-vocab-rate="2" data-no="${w.no}">うろ覚え</button>
-              <button type="button" class="rate-btn lv-3-btn${lv === 3 ? " selected" : ""}" data-vocab-rate="3" data-no="${w.no}">定着</button>
+              <button type="button" class="rate-btn lv-1-btn${lv === 1 ? " selected" : ""}" data-vocab-deriv-rate="1" data-deriv-key="${escapeHtml(d.dKey)}">苦手</button>
+              <button type="button" class="rate-btn lv-2-btn${lv === 2 ? " selected" : ""}" data-vocab-deriv-rate="2" data-deriv-key="${escapeHtml(d.dKey)}">うろ覚え</button>
+              <button type="button" class="rate-btn lv-3-btn${lv === 3 ? " selected" : ""}" data-vocab-deriv-rate="3" data-deriv-key="${escapeHtml(d.dKey)}">定着</button>
             </div>
           </div>
         </article>
@@ -1636,8 +1784,9 @@ function renderVocabList(display = buildVocabDisplayData()) {
     container.innerHTML = items.map(({ key, w, ex }) => {
       const lv = Number(state.levels?.[w.no] || 0);
       const speakSentence = buildExampleSpeechText(ex.rawEn, false);
+      const isOpen = openKeys.has(String(key)) ? " open" : "";
       return `
-        <article class="vocab-item" data-item-key="${escapeHtml(key)}" data-no="${w.no}">
+        <article class="vocab-item${isOpen}" data-item-key="${escapeHtml(key)}" data-no="${w.no}">
           <div class="vocab-row">
             <button type="button" class="vocab-dot-btn" data-cycle-no="${w.no}" aria-label="習熟度を変更（現在: ${levelNames[lv]}）">
               <span class="dot lv-${lv}"></span>
@@ -1681,6 +1830,7 @@ function renderVocabList(display = buildVocabDisplayData()) {
       const lv = Number(state.levels?.[w.no] || 0);
       const exList = examplesMap.get(w.no) || [];
       const derivList = derivativesMap.get(w.no) || [];
+      const isOpen = openKeys.has(String(w.no)) ? " open" : "";
       const meaningsHtml = w.meanings
         .map((m) => `<span class="vocab-meaning-line">${escapeHtml(m)}</span>`)
         .join("");
@@ -1700,22 +1850,28 @@ function renderVocabList(display = buildVocabDisplayData()) {
       const derivativesHtml = derivList.length
         ? `
           <div class="acc-block">
-            <span class="acc-label">派生語・関連語</span>
+            <span class="acc-label">派生語・関連語（ドットタップで個別に習熟度切替）</span>
             <div class="deriv-list">
-              ${derivList.map((d) => `
-                <div class="deriv-row">
-                  ${d.pos ? `<span class="pos-badge">${escapeHtml(d.pos)}</span>` : ""}
-                  <span class="deriv-word">${escapeHtml(d.word)}</span>
-                  ${d.meaning ? `<span class="deriv-meaning">${escapeHtml(d.meaning)}</span>` : ""}
-                </div>
-              `).join("")}
+              ${derivList.map((d) => {
+                const dlv = getDerivLevel(d.dKey);
+                return `
+                  <div class="deriv-row">
+                    <button type="button" class="deriv-dot-btn" data-cycle-deriv="${escapeHtml(d.dKey)}" aria-label="${escapeHtml(d.word)} の習熟度を変更（現在: ${levelNames[dlv]}）" title="タップで派生語の習熟度切替（現在: ${levelNames[dlv]}）">
+                      <span class="dot lv-${dlv}"></span>
+                    </button>
+                    ${d.pos ? `<span class="pos-badge">${escapeHtml(d.pos)}</span>` : ""}
+                    <span class="deriv-word">${escapeHtml(d.word)}</span>
+                    ${d.meaning ? `<span class="deriv-meaning">${escapeHtml(d.meaning)}</span>` : ""}
+                  </div>
+                `;
+              }).join("")}
             </div>
           </div>
         `
         : "";
 
       return `
-        <article class="vocab-item" data-item-key="${w.no}" data-no="${w.no}">
+        <article class="vocab-item${isOpen}" data-item-key="${w.no}" data-no="${w.no}">
           <div class="vocab-row">
             <button type="button" class="vocab-dot-btn" data-cycle-no="${w.no}" aria-label="習熟度を変更（現在: ${levelNames[lv]}）" title="タップで習熟度切替（現在: ${levelNames[lv]}）">
               <span class="dot lv-${lv}"></span>
@@ -1764,7 +1920,7 @@ function renderVocabList(display = buildVocabDisplayData()) {
     }).join("");
   }
 
-  container.querySelectorAll(".vocab-dot-btn").forEach((btn) => {
+  container.querySelectorAll("[data-cycle-no]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       const no = Number(btn.dataset.cycleNo);
@@ -1775,12 +1931,35 @@ function renderVocabList(display = buildVocabDisplayData()) {
     });
   });
 
+  container.querySelectorAll("[data-cycle-deriv]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const dKey = btn.dataset.cycleDeriv;
+      if (!dKey) return;
+      const cur = getDerivLevel(dKey);
+      const next = (cur + 1) % 4;
+      setDerivLevel(dKey, next);
+      renderVocabView();
+    });
+  });
+
   container.querySelectorAll("[data-vocab-rate]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       const no = Number(btn.dataset.no);
       const lv = Number(btn.dataset.vocabRate);
       setWordLevel(no, lv);
+      renderVocabView();
+    });
+  });
+
+  container.querySelectorAll("[data-vocab-deriv-rate]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const dKey = btn.dataset.derivKey;
+      const lv = Number(btn.dataset.vocabDerivRate);
+      if (!dKey) return;
+      setDerivLevel(dKey, lv);
       renderVocabView();
     });
   });
@@ -1899,8 +2078,8 @@ function renderListenStep(triggerAudio = true) {
 
   const total = listenState.queue.length;
   const idx = listenState.index;
-  const lv = Number(state.levels?.[item.no] || 0);
-  const exList = examplesMap.get(item.no) || [];
+  const lv = item._derivKey ? getDerivLevel(item._derivKey) : Number(state.levels?.[item.no] || 0);
+  const exList = item._derivKey ? [] : (examplesMap.get(item.no) || []);
   const ex = exList[0] || null;
 
   const counterEl = $("#listenCounter");
@@ -2088,6 +2267,36 @@ function buildStudyCandidates() {
   const e = Math.max(rawMin, rawMax);
   const order = $("#studyOrderSelect")?.value || "seq";
 
+  const fFmt = $("#fcFormatSelect")?.value || "en-ja";
+  const qFmt = $("#quizFormatSelect")?.value || "ja-en-type";
+  const pFmt = $("#paperFormatSelect")?.value || "en-ja";
+
+  const isDerivStudy =
+    (currentStudyMode === "flashcard" && (fFmt === "deriv-en-ja" || fFmt === "deriv-ja-en")) ||
+    (currentStudyMode === "quiz" && qFmt === "derivative-type") ||
+    (currentStudyMode === "paper" && pFmt === "derivative");
+
+  // 派生語モード時は派生語自身の独立した習熟度（derivLevels）で絞り込む
+  if (isDerivStudy) {
+    const rangeWords = wordsData.filter((w) => w.no >= s && w.no <= e);
+    let expanded = [];
+    rangeWords.forEach((w) => {
+      (derivativesMap.get(w.no) || []).forEach((d) => {
+        if (currentStudyMode === "quiz" && !isTypableDerivative(d)) return;
+        if (currentStudyMode !== "quiz" && !d.meaning) return;
+        if (studySelectedLevels.size > 0) {
+          const dlv = String(getDerivLevel(d.dKey));
+          if (!studySelectedLevels.has(dlv)) return;
+        }
+        expanded.push({ ...w, _deriv: d, _derivKey: d.dKey, _qKey: d.dKey });
+      });
+    });
+    if (currentStudyMode === "quiz" || currentStudyMode === "paper" || order === "random") {
+      expanded = shuffleArray(expanded);
+    }
+    return expanded;
+  }
+
   let list = wordsData.filter((w) => {
     if (w.no < s || w.no > e) return false;
     if (studySelectedLevels.size > 0) {
@@ -2098,51 +2307,18 @@ function buildStudyCandidates() {
   });
 
   if (currentStudyMode === "flashcard") {
-    const fFmt = $("#fcFormatSelect")?.value || "en-ja";
     if (fFmt === "example") {
       list = list.filter((w) => examplesMap.has(w.no));
-    } else if (fFmt === "deriv-en-ja" || fFmt === "deriv-ja-en") {
-      const expanded = [];
-      list.forEach((w) => {
-        (derivativesMap.get(w.no) || []).forEach((d, idx) => {
-          if (d.meaning) {
-            expanded.push({ ...w, _deriv: d, _qKey: `${w.no}_d${idx}` });
-          }
-        });
-      });
-      list = expanded;
     }
     if (order === "random") list = shuffleArray(list);
   } else if (currentStudyMode === "quiz") {
-    const qFmt = $("#quizFormatSelect")?.value || "ja-en-type";
     if (qFmt === "example-type") {
       list = list.filter((w) => examplesMap.has(w.no));
-    } else if (qFmt === "derivative-type") {
-      const expanded = [];
-      list.forEach((w) => {
-        (derivativesMap.get(w.no) || []).forEach((d, idx) => {
-          if (isTypableDerivative(d)) {
-            expanded.push({ ...w, _deriv: d, _qKey: `${w.no}_d${idx}` });
-          }
-        });
-      });
-      list = expanded;
     }
     list = shuffleArray(list);
   } else if (currentStudyMode === "paper") {
-    const pFmt = $("#paperFormatSelect")?.value || "en-ja";
     if (pFmt === "example") {
       list = list.filter((w) => examplesMap.has(w.no));
-    } else if (pFmt === "derivative") {
-      const expanded = [];
-      list.forEach((w) => {
-        (derivativesMap.get(w.no) || []).forEach((d, idx) => {
-          if (d.meaning) {
-            expanded.push({ ...w, _deriv: d, _qKey: `${w.no}_d${idx}` });
-          }
-        });
-      });
-      list = expanded;
     }
     list = shuffleArray(list);
   } else if (order === "random") {
@@ -2268,13 +2444,17 @@ function renderFlashcardDerivRowsHtml(title, rows) {
   if (!rows || !rows.length) return "";
   return `
     <span class="fc-deriv-title">${escapeHtml(title)}</span>
-    ${rows.map((r) => `
-      <div class="deriv-row">
-        ${r.pos ? `<span class="pos-badge">${escapeHtml(r.pos)}</span>` : ""}
-        <span class="deriv-word">${escapeHtml(r.word)}</span>
-        ${r.meaning ? `<span class="deriv-meaning">${escapeHtml(r.meaning)}</span>` : ""}
-      </div>
-    `).join("")}
+    ${rows.map((r) => {
+      const dlv = getDerivLevel(r.dKey);
+      return `
+        <div class="deriv-row">
+          <span class="dot lv-${dlv}" style="width:9px;height:9px;flex-shrink:0;"></span>
+          ${r.pos ? `<span class="pos-badge">${escapeHtml(r.pos)}</span>` : ""}
+          <span class="deriv-word">${escapeHtml(r.word)}</span>
+          ${r.meaning ? `<span class="deriv-meaning">${escapeHtml(r.meaning)}</span>` : ""}
+        </div>
+      `;
+    }).join("")}
   `;
 }
 
@@ -2282,12 +2462,14 @@ function renderFlashcard(allowAutoSpeak = false) {
   const item = fcQueue[fcIndex];
   if (!item) return;
 
-  const lv = Number(state.levels?.[item.no] || 0);
+  const isDerivMode = fcFormat === "deriv-en-ja" || fcFormat === "deriv-ja-en";
+  const d = isDerivMode ? item._deriv : null;
+  const lv = (isDerivMode && (item._derivKey || d?.dKey))
+    ? getDerivLevel(item._derivKey || d.dKey)
+    : Number(state.levels?.[item.no] || 0);
   const exList = examplesMap.get(item.no) || [];
   const ex = exList[0] || null;
   const allDerivs = derivativesMap.get(item.no) || [];
-  const isDerivMode = fcFormat === "deriv-en-ja" || fcFormat === "deriv-ja-en";
-  const d = isDerivMode ? item._deriv : null;
 
   const counterEl = $("#fcCounter");
   const progEl = $("#fcProgressBar");
@@ -2449,18 +2631,31 @@ function advanceFlashcardNext() {
   }
 }
 
-/* ---------- 確認テスト＆連続正解昇格ロジック ---------- */
-function applyQuizResultToMastery(no, isCorrect) {
-  const key = String(no);
-  const prevLv = Number(state.levels?.[key] || 0);
+/* ---------- 確認テスト＆連続正解昇格ロジック（未学習の初回分類＆派生語独立管理対応） ---------- */
+function applyQuizResultToMastery(no, isCorrect, derivKey = "") {
+  const isDeriv = Boolean(derivKey);
+  const key = isDeriv ? String(derivKey) : String(no);
+  if (!state.levels) state.levels = {};
   if (!state.streaks) state.streaks = {};
+  if (!state.derivLevels) state.derivLevels = {};
+  if (!state.derivStreaks) state.derivStreaks = {};
 
+  const levelsMap = isDeriv ? state.derivLevels : state.levels;
+  const streaksMap = isDeriv ? state.derivStreaks : state.streaks;
+
+  const prevLv = Number(levelsMap[key] || 0);
   let nextLv = prevLv;
-  let streak = Number(state.streaks[key] || 0);
+  let streak = Number(streaksMap[key] || 0);
   let promoted = false;
   let demoted = false;
+  let initialClassified = false;
 
-  if (isCorrect) {
+  if (prevLv === 0) {
+    // 未学習の項目をテストした場合：正解なら「うろ覚え(2)」、不正解なら「苦手(1)」に分類
+    nextLv = isCorrect ? 2 : 1;
+    streak = 0;
+    initialClassified = true;
+  } else if (isCorrect) {
     if (prevLv >= 3) {
       nextLv = 3;
       streak = STREAK_TO_PROMOTE;
@@ -2478,16 +2673,28 @@ function applyQuizResultToMastery(no, isCorrect) {
     if (nextLv !== prevLv) demoted = true;
   }
 
-  state.streaks[key] = streak;
-  setWordLevel(no, nextLv);
-  return { isCorrect, prevLv, nextLv, streak, promoted, demoted };
+  streaksMap[key] = streak;
+  if (isDeriv) {
+    setDerivLevel(derivKey, nextLv);
+  } else {
+    setWordLevel(no, nextLv);
+  }
+  return { isCorrect, prevLv, nextLv, streak, promoted, demoted, initialClassified, isDeriv };
 }
 
 function renderStreakPill(el, info) {
   if (!el) return;
   const levelNames = ["未学習", "苦手", "うろ覚え", "定着"];
-  el.classList.toggle("promoted", Boolean(info.promoted));
+  el.classList.toggle("promoted", Boolean(info.promoted || (info.initialClassified && info.isCorrect)));
 
+  if (info.initialClassified) {
+    if (info.isCorrect) {
+      el.textContent = `「未学習」→「うろ覚え」に分類（あと${STREAK_TO_PROMOTE}回連続正解で「定着」）`;
+    } else {
+      el.textContent = `「未学習」→「苦手」に分類`;
+    }
+    return;
+  }
   if (info.promoted) {
     el.textContent = `${STREAK_TO_PROMOTE}回連続正解！「${levelNames[info.prevLv]}」→「${levelNames[info.nextLv]}」にランクUP`;
     return;
@@ -2601,11 +2808,19 @@ function buildTypingSpecForExample(item, showFirstChar = true) {
   const m = ex.rawEn.match(/\[\[([^\]]+)\]\]/);
   if (!m) {
     const fallback = buildTypingSpecForWord(item.word, showFirstChar);
+    const reWord = item.word
+      ? new RegExp(`\\b${item.word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i")
+      : null;
+    const maskedRaw = reWord && reWord.test(ex.en) ? ex.en.replace(reWord, "[[blank]]") : ex.en;
+    const blankLabel = fallback.firstChar ? `${escapeHtml(fallback.firstChar)}…` : "（　　）";
+    const maskedHtml = reWord && reWord.test(ex.en)
+      ? escapeHtml(ex.en).replace(reWord, `<span class="cloze-blank">${blankLabel}</span>`)
+      : escapeHtml(ex.en);
     return {
       ...fallback,
-      rawCloze: ex.en,
-      promptHtml: escapeHtml(ex.en),
-      subNote: ex.ja
+      rawCloze: maskedRaw,
+      promptHtml: maskedHtml,
+      subNote: ex.ja || item.meanings.join(" ／ ")
     };
   }
 
@@ -2782,7 +2997,8 @@ function evaluateSpellSubmission() {
   spellJudged = true;
   const fullNormalized = (spellFirstChar + spellTypedRest).replace(/[^a-zA-Z]/g, "").toLowerCase();
   const isCorrect = spellAcceptedNormalized.includes(fullNormalized);
-  const streakInfo = applyQuizResultToMastery(item.no, isCorrect);
+  const derivKey = quizFormat === "derivative-type" ? (item._derivKey || item._deriv?.dKey || "") : "";
+  const streakInfo = applyQuizResultToMastery(item.no, isCorrect, derivKey);
 
   quizAnswers[getQuizItemKey(item)] = { correct: isCorrect, level: streakInfo.nextLv };
 
@@ -2894,7 +3110,7 @@ function showQuizResults() {
   if ($("#quizResultScore")) $("#quizResultScore").textContent = `${correctCount} / ${total} 正解`;
   if ($("#quizResultNote")) {
     const pct = Math.round((correctCount / Math.max(1, total)) * 100);
-    $("#quizResultNote").textContent = `正答率 ${pct}% ・ 3回連続正解で評価が1段階UPします`;
+    $("#quizResultNote").textContent = `正答率 ${pct}% ・ 未学習は正解で「うろ覚え」／不正解で「苦手」に分類（3連続正解でランクUP）`;
   }
 
   const retestBtn = $("#qResultRetestBtn");
@@ -3078,7 +3294,8 @@ function finishPaperScoring() {
     const isOk = paperMarks[key] === true;
     paperMarks[key] = isOk;
     if (isOk) correctCount++;
-    applyQuizResultToMastery(item.no, isOk);
+    const derivKey = paperFormat === "derivative" ? (item._derivKey || item._deriv?.dKey || "") : "";
+    applyQuizResultToMastery(item.no, isOk, derivKey);
   });
 
   const total = paperQueue.length;
@@ -3092,7 +3309,7 @@ function finishPaperScoring() {
   $("#paperResultBox")?.classList.remove("hidden");
 
   if ($("#paperResultScore")) $("#paperResultScore").textContent = `${correctCount} / ${total} 点（${pct}%）`;
-  if ($("#paperResultNote")) $("#paperResultNote").textContent = "結果を連続正解カウント・学習記録に反映しました";
+  if ($("#paperResultNote")) $("#paperResultNote").textContent = "未学習は正解で「うろ覚え」・不正解で「苦手」に分類し、学習記録に反映しました";
   $("#btnPaperRetestWrong")?.classList.toggle("hidden", wrongCount === 0);
 }
 
@@ -3104,6 +3321,16 @@ const BATTLE_FORMAT_LABELS = {
   "example": "例文",
   "derivative": "派生語"
 };
+
+const BATTLE_ROOM_TTL_MS = 2 * 60 * 60 * 1000; // 2時間
+
+function normalizeRoomCode(raw) {
+  return String(raw || "")
+    .replace(/[Ａ-Ｚａ-ｚ０-９]/g, (s) => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .trim();
+}
 
 function updateBattleAuthBanner() {
   const notice = $("#battleAuthNotice");
@@ -3130,6 +3357,12 @@ function openBattleSubPanel(panelType) {
   if (titleEl) titleEl.textContent = panelType === "match" ? "リアルタイム対戦" : "フレンド一覧";
   updateSyncUi();
   updateBattleAuthBanner();
+  if (panelType === "match" && navigator.onLine !== false) {
+    ensureFirebaseAndAuthReady().then(() => {
+      updateSyncUi();
+      updateBattleAuthBanner();
+    });
+  }
   if (panelType === "friends") {
     checkOutgoingFriendApprovals().then(() => renderFriendsList());
     renderFriendsList();
@@ -3226,175 +3459,541 @@ function myPlayerName() {
   return state.nickname || state.loginId || "プレイヤー";
 }
 
-async function createBattleRoomAction() {
-  const minNo = Number($("#battleMin")?.value || 1);
-  const maxNo = Number($("#battleMax")?.value || 100);
-  const count = Number($("#battleCount")?.value || 10);
-  const format = $("#battleFormat")?.value || "ja-en";
-  const showFirstChar = ($("#battleShowFirst")?.value || "show") === "show";
+function stopBattleSubscriptions() {
+  if (battleRoomUnsub) {
+    battleRoomUnsub();
+    battleRoomUnsub = null;
+  }
+  if (battleUsersUnsub) {
+    battleUsersUnsub();
+    battleUsersUnsub = null;
+  }
+  battleRemoteRoomDoc = null;
+  battleRemoteUsersMap = new Map();
+  battleHostSeenOnce = false;
+}
 
-  const questions = buildBattleQuestions(minNo, maxNo, count, format, showFirstChar);
-  if (!questions.length) {
-    if (format === "example") {
-      showToast("この範囲に例文データがありません（No.296〜1000 に収録）");
-    } else if (format === "derivative") {
-      showToast("この範囲に派生語データがありません");
-    } else {
-      showToast("選択した範囲に問題データがありません");
+function buildMyBattleUserPayload(overrides = {}) {
+  const pid = myPlayerId();
+  const me = battleSession.players?.[pid] || { name: myPlayerName(), score: 0, progress: 0, finished: false };
+  const payload = {
+    roomCode: battleSession.roomCode,
+    sessionId: battleSession.sessionId || "",
+    role: battleSession.isHost ? "host" : "guest",
+    hostId: battleSession.hostId || (battleSession.isHost ? pid : ""),
+    status: battleSession.status || "waiting",
+    minNo: battleSession.minNo,
+    maxNo: battleSession.maxNo,
+    count: battleSession.count,
+    format: battleSession.format,
+    showFirstChar: Boolean(battleSession.showFirstChar),
+    name: me.name || myPlayerName(),
+    score: Number(me.score || 0),
+    progress: Number(me.progress || 0),
+    finished: Boolean(me.finished),
+    updatedAt: Date.now(),
+    ...overrides
+  };
+  if (battleSession.isHost) {
+    payload.questions = battleSession.questions || [];
+  }
+  return payload;
+}
+
+// users/{uid}（自己ドキュメント更新：Firestoreルール非依存で確実に通る）と battleRooms/{code} の両方に同期
+async function syncMyBattleStateToCloud(overrides = {}, includeQuestionsInRoom = false) {
+  if (battleSession.localOnly || !firebaseReady || !db || !currentUser || !battleSession.roomCode) {
+    return false;
+  }
+  const pid = currentUser.uid;
+  const bs = buildMyBattleUserPayload(overrides);
+  const now = bs.updatedAt;
+
+  const userPromise = setDoc(doc(db, "users", pid), {
+    battleRoomCode: bs.status === "closed" ? "" : bs.roomCode,
+    battleState: bs
+  }, { merge: true });
+
+  const roomPatch = {
+    players: {
+      [pid]: {
+        name: bs.name,
+        score: bs.score,
+        progress: bs.progress,
+        finished: bs.finished,
+        isHost: Boolean(battleSession.isHost),
+        sessionId: bs.sessionId || "",
+        updatedAt: now
+      }
+    },
+    updatedAtMs: now
+  };
+  if (battleSession.isHost) {
+    roomPatch.roomCode = bs.roomCode;
+    roomPatch.sessionId = bs.sessionId || "";
+    roomPatch.hostId = bs.hostId || pid;
+    roomPatch.status = bs.status;
+    roomPatch.minNo = bs.minNo;
+    roomPatch.maxNo = bs.maxNo;
+    roomPatch.count = bs.count;
+    roomPatch.format = bs.format;
+    roomPatch.showFirstChar = Boolean(bs.showFirstChar);
+    if (includeQuestionsInRoom) {
+      roomPatch.questions = battleSession.questions || [];
+      roomPatch.createdAt = serverTimestamp();
     }
+  }
+  const roomPromise = setDoc(doc(db, "battleRooms", bs.roomCode), roomPatch, { merge: true });
+
+  const results = await Promise.allSettled([userPromise, roomPromise]);
+  return results.some((r) => r.status === "fulfilled");
+}
+
+function pickNewerPlayerEntry(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  const pa = Number(a.progress || 0);
+  const pb = Number(b.progress || 0);
+  if (pa !== pb) return pa > pb ? a : b;
+  const sa = Number(a.score || 0);
+  const sb = Number(b.score || 0);
+  if (sa !== sb) return sa > sb ? a : b;
+  if (a.finished !== b.finished) return a.finished ? a : b;
+  return Number(b.updatedAt || 0) >= Number(a.updatedAt || 0) ? b : a;
+}
+
+function reconcileBattleRemoteState() {
+  if (!battleSession.roomCode || battleSession.localOnly) return;
+
+  const now = Date.now();
+  const pid = myPlayerId();
+  let remoteHostState = null;
+
+  battleRemoteUsersMap.forEach((bs, uid) => {
+    if (!bs || bs.roomCode !== battleSession.roomCode) return;
+    if (bs.updatedAt && now - Number(bs.updatedAt) > BATTLE_ROOM_TTL_MS) return;
+    if (bs.role === "host" && (!battleSession.hostId || uid === battleSession.hostId)) {
+      remoteHostState = { uid, ...bs };
+    }
+  });
+
+  if (remoteHostState) {
+    battleHostSeenOnce = true;
+    if (!battleSession.sessionId && remoteHostState.sessionId) {
+      battleSession.sessionId = remoteHostState.sessionId;
+    }
+    if (!battleSession.hostId) {
+      battleSession.hostId = remoteHostState.uid;
+    }
+    if (Array.isArray(remoteHostState.questions) && remoteHostState.questions.length > 0) {
+      battleSession.questions = remoteHostState.questions;
+      battleSession.count = remoteHostState.count || remoteHostState.questions.length;
+    }
+    if (remoteHostState.format) battleSession.format = remoteHostState.format;
+    if (remoteHostState.showFirstChar !== undefined) battleSession.showFirstChar = Boolean(remoteHostState.showFirstChar);
+    if (remoteHostState.minNo) battleSession.minNo = remoteHostState.minNo;
+    if (remoteHostState.maxNo) battleSession.maxNo = remoteHostState.maxNo;
+    if (remoteHostState.status && !battleSession.isHost) {
+      battleSession.status = remoteHostState.status;
+    }
+  } else if (battleRemoteRoomDoc) {
+    const rd = battleRemoteRoomDoc;
+    if (!battleSession.hostId && rd.hostId) battleSession.hostId = rd.hostId;
+    if (!battleSession.sessionId && rd.sessionId) battleSession.sessionId = rd.sessionId;
+    if (Array.isArray(rd.questions) && rd.questions.length > 0) {
+      battleSession.questions = rd.questions;
+      battleSession.count = rd.count || rd.questions.length;
+    }
+    if (rd.format) battleSession.format = rd.format;
+    if (rd.showFirstChar !== undefined) battleSession.showFirstChar = Boolean(rd.showFirstChar);
+    if (rd.minNo) battleSession.minNo = rd.minNo;
+    if (rd.maxNo) battleSession.maxNo = rd.maxNo;
+    if (rd.status && !battleSession.isHost) {
+      battleSession.status = rd.status;
+    }
+  }
+
+  // ホストが待機室を閉じた場合はゲストをロビーへ戻す
+  const isWaiting = !$("#battleWaitingRoom")?.classList.contains("hidden");
+  const hostClosed =
+    battleSession.status === "closed" ||
+    battleRemoteRoomDoc?.status === "closed" ||
+    (!battleSession.isHost && isWaiting && battleHostSeenOnce && !remoteHostState && !battleRemoteRoomDoc);
+
+  if (!battleSession.isHost && isWaiting && hostClosed) {
+    leaveBattleRoom();
+    showToast("ホストがルームを閉じました");
     return;
   }
 
-  if (!firebaseReady && navigator.onLine !== false) {
-    await startBackgroundFirebaseSync();
-  }
+  // プレイヤー情報のマージ（users クエリ結果 + battleRooms.players + 自分のローカル最新状態）
+  const mergedPlayers = {};
+  const targetSession = battleSession.sessionId || "";
 
-  const code = generateCode(6);
-  const pid = myPlayerId();
-  const players = {
-    [pid]: { name: myPlayerName(), score: 0, progress: 0, finished: false }
-  };
-
-  battleSession = {
-    roomCode: code,
-    isHost: true,
-    localOnly: !(firebaseReady && db && currentUser),
-    format,
-    showFirstChar,
-    minNo: Math.min(minNo, maxNo),
-    maxNo: Math.max(minNo, maxNo),
-    count: questions.length,
-    questions,
-    currentIndex: 0,
-    answeredCurrent: false,
-    timeLeft: 15,
-    players
-  };
-
-  if (!battleSession.localOnly) {
-    try {
-      await setDoc(doc(db, "battleRooms", code), {
-        roomCode: code,
-        hostId: pid,
-        status: "waiting",
-        minNo: battleSession.minNo,
-        maxNo: battleSession.maxNo,
-        count: battleSession.count,
-        format,
-        showFirstChar,
-        questions,
-        players,
-        createdAt: serverTimestamp()
-      });
-      subscribeBattleRoom(code);
-    } catch (err) {
-      console.warn("Battle room cloud creation fallback:", err);
-      battleSession.localOnly = true;
-      showToast("通信できないため一人練習モードで開始します");
+  if (battleRemoteRoomDoc?.players && typeof battleRemoteRoomDoc.players === "object") {
+    for (const [uid, p] of Object.entries(battleRemoteRoomDoc.players)) {
+      if (!p) continue;
+      if (targetSession && p.sessionId && p.sessionId !== targetSession) continue;
+      mergedPlayers[uid] = {
+        name: p.name || "プレイヤー",
+        score: Number(p.score || 0),
+        progress: Number(p.progress || 0),
+        finished: Boolean(p.finished),
+        isHost: Boolean(p.isHost || uid === battleSession.hostId),
+        updatedAt: Number(p.updatedAt || 0)
+      };
     }
-  } else {
-    showToast("一人練習モードでルームを作成しました");
   }
 
-  showBattleWaitingRoom();
+  battleRemoteUsersMap.forEach((bs, uid) => {
+    if (!bs || bs.roomCode !== battleSession.roomCode) return;
+    if (bs.status === "closed") return;
+    if (bs.updatedAt && now - Number(bs.updatedAt) > BATTLE_ROOM_TTL_MS) return;
+    if (targetSession && bs.sessionId && bs.sessionId !== targetSession) return;
+    const candidate = {
+      name: bs.name || "プレイヤー",
+      score: Number(bs.score || 0),
+      progress: Number(bs.progress || 0),
+      finished: Boolean(bs.finished),
+      isHost: Boolean(bs.role === "host" || uid === battleSession.hostId),
+      updatedAt: Number(bs.updatedAt || 0)
+    };
+    mergedPlayers[uid] = pickNewerPlayerEntry(mergedPlayers[uid], candidate);
+  });
+
+  // 自分自身のローカル進捗がリモートより進んでいる場合は巻き戻さない
+  if (battleSession.players?.[pid]) {
+    mergedPlayers[pid] = pickNewerPlayerEntry(mergedPlayers[pid], {
+      ...battleSession.players[pid],
+      isHost: Boolean(battleSession.isHost)
+    });
+  }
+
+  // すでに対戦中・結果表示中に途中退出せず終了待機している他プレイヤーの最終スコアも保持
+  if (!isWaiting && battleSession.players) {
+    for (const [uid, prevP] of Object.entries(battleSession.players)) {
+      if (!mergedPlayers[uid] && prevP) {
+        mergedPlayers[uid] = prevP;
+      }
+    }
+  }
+
+  battleSession.players = mergedPlayers;
+
+  if (isWaiting) {
+    updateBattleWaitingMeta();
+    renderWaitingPlayers();
+  }
+  renderBattleScoreboard();
+
+  const effectivePlaying =
+    battleSession.status === "playing" ||
+    remoteHostState?.status === "playing" ||
+    battleRemoteRoomDoc?.status === "playing";
+
+  if (effectivePlaying && $("#battlePlayStage")?.classList.contains("hidden") && $("#battleResultBox")?.classList.contains("hidden")) {
+    battleSession.status = "playing";
+    beginBattlePlayLoop();
+  }
+  if (!$("#battleResultBox")?.classList.contains("hidden")) {
+    renderBattleResults();
+  }
+}
+
+async function createBattleRoomAction() {
+  const createBtn = $("#btnCreateRoom");
+  if (createBtn?.disabled) return;
+  if (createBtn) createBtn.disabled = true;
+
+  try {
+    const minNo = Number($("#battleMin")?.value || 1);
+    const maxNo = Number($("#battleMax")?.value || 100);
+    const count = Number($("#battleCount")?.value || 10);
+    const format = $("#battleFormat")?.value || "ja-en";
+    const showFirstChar = ($("#battleShowFirst")?.value || "show") === "show";
+
+    const questions = buildBattleQuestions(minNo, maxNo, count, format, showFirstChar);
+    if (!questions.length) {
+      if (format === "example") {
+        showToast("この範囲に例文データがありません（No.296〜1000 に収録）");
+      } else if (format === "derivative") {
+        showToast("この範囲に派生語データがありません");
+      } else {
+        showToast("選択した範囲に問題データがありません");
+      }
+      return;
+    }
+
+    stopBattleSubscriptions();
+    const cloudReady = await ensureFirebaseAndAuthReady();
+
+    const code = generateCode(6);
+    const pid = myPlayerId();
+    const sessionId = `${code}_${Date.now()}`;
+    const players = {
+      [pid]: { name: myPlayerName(), score: 0, progress: 0, finished: false, isHost: true, updatedAt: Date.now() }
+    };
+
+    battleSession = {
+      roomCode: code,
+      sessionId,
+      hostId: pid,
+      status: "waiting",
+      isHost: true,
+      localOnly: !cloudReady,
+      format,
+      showFirstChar,
+      minNo: Math.min(minNo, maxNo),
+      maxNo: Math.max(minNo, maxNo),
+      count: questions.length,
+      questions,
+      currentIndex: 0,
+      answeredCurrent: false,
+      timeLeft: 15,
+      players
+    };
+
+    if (!battleSession.localOnly) {
+      const ok = await syncMyBattleStateToCloud({ status: "waiting" }, true);
+      if (ok) {
+        subscribeBattleRoom(code);
+      } else {
+        battleSession.localOnly = true;
+        showToast("通信できないため一人練習モードで開始します");
+      }
+    } else {
+      showToast("一人練習モードでルームを作成しました（通信対戦は要ログイン）");
+    }
+
+    showBattleWaitingRoom();
+  } finally {
+    if (createBtn) createBtn.disabled = false;
+  }
+}
+
+async function findActiveBattleRoom(code) {
+  const now = Date.now();
+  const [usersRes, roomRes] = await Promise.allSettled([
+    getDocs(query(collection(db, "users"), where("battleRoomCode", "==", code))),
+    getDoc(doc(db, "battleRooms", code))
+  ]);
+
+  let hostFromUsers = null;
+  const playersFromUsers = {};
+
+  if (usersRes.status === "fulfilled" && usersRes.value) {
+    usersRes.value.forEach((d) => {
+      const rawData = d.data() || {};
+      const bs = rawData.battleState;
+      if (!bs || bs.roomCode !== code) return;
+      if (bs.status === "closed") return;
+      if (bs.updatedAt && now - Number(bs.updatedAt) > BATTLE_ROOM_TTL_MS) return;
+
+      playersFromUsers[d.id] = {
+        name: bs.name || rawData.nickname || "プレイヤー",
+        score: Number(bs.score || 0),
+        progress: Number(bs.progress || 0),
+        finished: Boolean(bs.finished),
+        isHost: bs.role === "host",
+        sessionId: bs.sessionId || "",
+        updatedAt: Number(bs.updatedAt || 0)
+      };
+
+      if (bs.role === "host") {
+        if (!hostFromUsers || Number(bs.updatedAt || 0) > Number(hostFromUsers.updatedAt || 0)) {
+          hostFromUsers = { uid: d.id, ...bs };
+        }
+      }
+    });
+  }
+
+  let roomDocData = null;
+  if (roomRes.status === "fulfilled" && roomRes.value?.exists()) {
+    const rd = roomRes.value.data();
+    if (!rd.updatedAtMs || now - Number(rd.updatedAtMs) <= BATTLE_ROOM_TTL_MS) {
+      roomDocData = rd;
+    }
+  }
+
+  if (hostFromUsers) {
+    const sessionId = hostFromUsers.sessionId || roomDocData?.sessionId || "";
+    const filteredPlayers = {};
+    for (const [uid, p] of Object.entries(playersFromUsers)) {
+      if (!sessionId || !p.sessionId || p.sessionId === sessionId) {
+        filteredPlayers[uid] = p;
+      }
+    }
+    if (roomDocData?.players && typeof roomDocData.players === "object") {
+      for (const [uid, p] of Object.entries(roomDocData.players)) {
+        if (!p) continue;
+        if (sessionId && p.sessionId && p.sessionId !== sessionId) continue;
+        filteredPlayers[uid] = pickNewerPlayerEntry(filteredPlayers[uid], {
+          name: p.name || "プレイヤー",
+          score: Number(p.score || 0),
+          progress: Number(p.progress || 0),
+          finished: Boolean(p.finished),
+          isHost: Boolean(p.isHost || uid === hostFromUsers.uid),
+          updatedAt: Number(p.updatedAt || 0)
+        });
+      }
+    }
+    return {
+      hostId: hostFromUsers.uid,
+      sessionId,
+      status: hostFromUsers.status || roomDocData?.status || "waiting",
+      format: hostFromUsers.format || roomDocData?.format || "ja-en",
+      showFirstChar: hostFromUsers.showFirstChar !== undefined ? Boolean(hostFromUsers.showFirstChar) : (roomDocData?.showFirstChar !== false),
+      minNo: hostFromUsers.minNo || roomDocData?.minNo || 1,
+      maxNo: hostFromUsers.maxNo || roomDocData?.maxNo || 100,
+      count: hostFromUsers.count || roomDocData?.count || (hostFromUsers.questions?.length || 10),
+      questions: (Array.isArray(hostFromUsers.questions) && hostFromUsers.questions.length > 0)
+        ? hostFromUsers.questions
+        : (roomDocData?.questions || []),
+      players: filteredPlayers
+    };
+  }
+
+  if (roomDocData) {
+    return {
+      hostId: roomDocData.hostId || "",
+      sessionId: roomDocData.sessionId || "",
+      status: roomDocData.status || "waiting",
+      format: roomDocData.format || "ja-en",
+      showFirstChar: roomDocData.showFirstChar !== false,
+      minNo: roomDocData.minNo || 1,
+      maxNo: roomDocData.maxNo || 100,
+      count: roomDocData.count || (roomDocData.questions?.length || 10),
+      questions: roomDocData.questions || [],
+      players: roomDocData.players || {}
+    };
+  }
+
+  return null;
 }
 
 async function joinBattleRoomAction() {
-  const code = ($("#battleJoinCodeInput")?.value || "").trim().toUpperCase();
+  const joinBtn = $("#btnJoinRoom");
+  if (joinBtn?.disabled) return;
+
+  const code = normalizeRoomCode($("#battleJoinCodeInput")?.value || "");
+  if ($("#battleJoinCodeInput")) $("#battleJoinCodeInput").value = code;
   if (!code) {
     showToast("合言葉を入力してください");
     return;
   }
-  if (!firebaseReady && navigator.onLine !== false) {
-    await startBackgroundFirebaseSync();
-  }
-  if (!firebaseReady || !db || !currentUser) {
-    showToast("合言葉での通信対戦にはログインが必要です");
-    return;
-  }
 
+  if (joinBtn) joinBtn.disabled = true;
   try {
-    const ref = doc(db, "battleRooms", code);
-    const snap = await getDoc(ref);
-    if (!snap.exists()) {
+    const cloudReady = await ensureFirebaseAndAuthReady();
+    if (!cloudReady) {
+      showToast("合言葉での通信対戦にはログインが必要です");
+      return;
+    }
+
+    stopBattleSubscriptions();
+    const found = await findActiveBattleRoom(code);
+    if (!found) {
       showToast("ルームが見つかりません（合言葉をご確認ください）");
       return;
     }
-    const data = snap.data();
-    if (data.status === "finished" || data.status === "closed") {
+    if (found.status === "finished" || found.status === "closed") {
       showToast("このルームの対戦はすでに終了しています");
       return;
     }
+    if (!Array.isArray(found.questions) || !found.questions.length) {
+      showToast("ルームの問題データを取得できませんでした");
+      return;
+    }
+
     const pid = myPlayerId();
+    const isHost = found.hostId === pid;
     const myEntry = {
       name: myPlayerName(),
-      score: data.players?.[pid]?.score || 0,
-      progress: data.players?.[pid]?.progress || 0,
-      finished: false
+      score: found.players?.[pid]?.score || 0,
+      progress: found.players?.[pid]?.progress || 0,
+      finished: false,
+      isHost,
+      updatedAt: Date.now()
     };
-    await updateDoc(ref, { [`players.${pid}`]: myEntry });
 
     const updatedPlayers = {
-      ...(data.players || {}),
+      ...(found.players || {}),
       [pid]: myEntry
     };
 
     battleSession = {
       roomCode: code,
-      isHost: data.hostId === pid,
+      sessionId: found.sessionId || "",
+      hostId: found.hostId || "",
+      status: found.status || "waiting",
+      isHost,
       localOnly: false,
-      format: data.format || "ja-en",
-      showFirstChar: data.showFirstChar !== false,
-      minNo: data.minNo || 1,
-      maxNo: data.maxNo || 100,
-      count: data.count || (data.questions?.length || 10),
-      questions: data.questions || [],
+      format: found.format || "ja-en",
+      showFirstChar: found.showFirstChar !== false,
+      minNo: found.minNo || 1,
+      maxNo: found.maxNo || 100,
+      count: found.count || found.questions.length,
+      questions: found.questions,
       currentIndex: 0,
       answeredCurrent: false,
       timeLeft: 15,
       players: updatedPlayers
     };
+    battleHostSeenOnce = Boolean(found.hostId);
+
+    const synced = await syncMyBattleStateToCloud({ status: found.status || "waiting" }, false);
+    if (!synced) {
+      showToast("ルーム参加の通信に失敗しました（電波状況をご確認ください）");
+      return;
+    }
 
     showBattleWaitingRoom();
     subscribeBattleRoom(code);
-    if (data.status === "playing") {
+    if (found.status === "playing") {
       beginBattlePlayLoop();
     }
   } catch (err) {
     console.warn("Join room error:", err);
     showToast("ルーム参加に失敗しました");
+  } finally {
+    if (joinBtn) joinBtn.disabled = false;
   }
 }
 
 function subscribeBattleRoom(code) {
-  if (battleRoomUnsub) { battleRoomUnsub(); battleRoomUnsub = null; }
-  if (!firebaseReady || !db) return;
-  battleRoomUnsub = onSnapshot(doc(db, "battleRooms", code), (snap) => {
-    if (!snap.exists()) return;
-    const data = snap.data();
-    battleSession.players = data.players || battleSession.players;
-    battleSession.questions = data.questions || battleSession.questions;
-    if (data.format) battleSession.format = data.format;
-    if (data.showFirstChar !== undefined) battleSession.showFirstChar = Boolean(data.showFirstChar);
-    if (data.minNo) battleSession.minNo = data.minNo;
-    if (data.maxNo) battleSession.maxNo = data.maxNo;
-    if (data.count) battleSession.count = data.count;
+  stopBattleSubscriptions();
+  if (!firebaseReady || !db || !code) return;
 
-    if (!$("#battleWaitingRoom")?.classList.contains("hidden")) {
-      updateBattleWaitingMeta();
-      renderWaitingPlayers();
-    }
-    renderBattleScoreboard();
+  try {
+    const uq = query(collection(db, "users"), where("battleRoomCode", "==", code));
+    battleUsersUnsub = onSnapshot(uq, (snap) => {
+      const nextMap = new Map();
+      snap.forEach((d) => {
+        const data = d.data() || {};
+        if (data.battleState) {
+          nextMap.set(d.id, {
+            ...data.battleState,
+            name: data.battleState.name || data.nickname || "プレイヤー"
+          });
+        }
+      });
+      battleRemoteUsersMap = nextMap;
+      reconcileBattleRemoteState();
+    }, (err) => {
+      console.warn("Battle users snapshot warning:", err);
+    });
+  } catch (err) {
+    console.warn("Battle users query subscribe skipped:", err);
+  }
 
-    if (data.status === "playing" && $("#battlePlayStage")?.classList.contains("hidden") && $("#battleResultBox")?.classList.contains("hidden")) {
-      beginBattlePlayLoop();
-    }
-    if (!$("#battleResultBox")?.classList.contains("hidden")) {
-      renderBattleResults();
-    }
-  }, (err) => {
-    console.warn("Battle snapshot error:", err);
-  });
+  try {
+    battleRoomUnsub = onSnapshot(doc(db, "battleRooms", code), (snap) => {
+      battleRemoteRoomDoc = snap.exists() ? snap.data() : null;
+      reconcileBattleRemoteState();
+    }, () => {
+      // battleRooms コレクションがセキュリティルールで制限されている場合は users チャネルのみで動作
+    });
+  } catch (_) {}
 }
 
 function updateBattleWaitingMeta() {
@@ -3418,30 +4017,42 @@ function showBattleWaitingRoom() {
   $("#btnStartBattleMatch")?.classList.toggle("hidden", !battleSession.isHost);
   $("#battleWaitHint")?.classList.toggle("hidden", battleSession.isHost);
   renderWaitingPlayers();
+  updateBackButtonVisibility();
 }
 
 function renderWaitingPlayers() {
   const wrap = $("#battlePlayersList");
   if (!wrap) return;
-  const entries = Object.values(battleSession.players || {});
-  wrap.innerHTML = entries.map((p) => `
-    <div class="battle-player-row">
-      <span>${escapeHtml(p.name)}</span>
-      <span class="sub-label">参加準備OK</span>
-    </div>
-  `).join("");
+  const entries = Object.entries(battleSession.players || {});
+  wrap.innerHTML = entries.map(([uid, p]) => {
+    const roleLabel = (p.isHost || uid === battleSession.hostId) ? "ホスト" : "参加準備OK";
+    return `
+      <div class="battle-player-row">
+        <span>${escapeHtml(p.name)}</span>
+        <span class="sub-label">${roleLabel}</span>
+      </div>
+    `;
+  }).join("");
 }
 
 async function hostStartBattleMatch() {
-  if (!battleSession.localOnly && firebaseReady && db) {
-    try {
-      await updateDoc(doc(db, "battleRooms", battleSession.roomCode), { status: "playing" });
-    } catch (_) {}
+  const startBtn = $("#btnStartBattleMatch");
+  if (startBtn?.disabled) return;
+  if (startBtn) startBtn.disabled = true;
+
+  try {
+    battleSession.status = "playing";
+    if (!battleSession.localOnly && firebaseReady && db) {
+      await syncMyBattleStateToCloud({ status: "playing" }, false);
+    }
+    beginBattlePlayLoop();
+  } finally {
+    if (startBtn) startBtn.disabled = false;
   }
-  beginBattlePlayLoop();
 }
 
 function beginBattlePlayLoop() {
+  if (!$("#battlePlayStage")?.classList.contains("hidden")) return;
   $("#battleWaitingRoom")?.classList.add("hidden");
   $("#battleLobby")?.classList.add("hidden");
   $("#battleResultBox")?.classList.add("hidden");
@@ -3454,8 +4065,12 @@ function beginBattlePlayLoop() {
 function renderBattleScoreboard() {
   const board = $("#battleScoreboard");
   if (!board) return;
+  const totalQ = battleSession.questions?.length || battleSession.count || 10;
   board.innerHTML = Object.values(battleSession.players || {})
-    .map((p) => `<span class="battle-score-chip">${escapeHtml(p.name)}: ${p.score || 0}pt</span>`)
+    .map((p) => {
+      const prog = p.finished ? "完" : `${Math.min(totalQ, (p.progress || 0) + 1)}/${totalQ}`;
+      return `<span class="battle-score-chip">${escapeHtml(p.name)}: ${p.score || 0}pt <small style="opacity:0.78;">(${prog})</small></span>`;
+    })
     .join("");
 }
 
@@ -3569,22 +4184,16 @@ async function submitBattleSpelling(timedOut = false) {
   }
   const nextScore = prev + bonus;
   const nextProgress = battleSession.currentIndex + 1;
+  const isFinished = nextProgress >= battleSession.questions.length;
+
   battleSession.players[pid] = {
     name: myPlayerName(),
     score: nextScore,
     progress: nextProgress,
-    finished: nextProgress >= battleSession.questions.length
+    finished: isFinished,
+    isHost: Boolean(battleSession.isHost),
+    updatedAt: Date.now()
   };
-
-  if (!battleSession.localOnly && firebaseReady && db) {
-    try {
-      await updateDoc(doc(db, "battleRooms", battleSession.roomCode), {
-        [`players.${pid}.score`]: nextScore,
-        [`players.${pid}.name`]: myPlayerName(),
-        [`players.${pid}.progress`]: nextProgress
-      });
-    } catch (_) {}
-  }
 
   renderBattleSpellBox(isCorrect);
   renderBattleScoreboard();
@@ -3599,6 +4208,11 @@ async function submitBattleSpelling(timedOut = false) {
   }
   if ($("#battleSpellCorrectWord")) {
     $("#battleSpellCorrectWord").textContent = `正解: ${battleSpellDisplayAns}`;
+  }
+
+  // 非同期で即座にクラウドへ進捗・スコア送信（UI進行をブロックしない）
+  if (!battleSession.localOnly && firebaseReady && db && currentUser) {
+    syncMyBattleStateToCloud({ status: "playing" }, false).catch(() => {});
   }
 
   setTimeout(advanceBattleQuestion, 950);
@@ -3623,13 +4237,14 @@ async function finishBattleMatch() {
   const pid = myPlayerId();
   if (battleSession.players[pid]) {
     battleSession.players[pid].finished = true;
+    battleSession.players[pid].progress = battleSession.questions.length;
+    battleSession.players[pid].updatedAt = Date.now();
   }
-  if (!battleSession.localOnly && firebaseReady && db && battleSession.roomCode) {
-    try {
-      const updates = { [`players.${pid}.finished`]: true };
-      if (battleSession.isHost) updates.status = "finished";
-      await updateDoc(doc(db, "battleRooms", battleSession.roomCode), updates);
-    } catch (_) {}
+
+  if (!battleSession.localOnly && firebaseReady && db && currentUser && battleSession.roomCode) {
+    const allFinished = Object.values(battleSession.players || {}).every((p) => Boolean(p?.finished));
+    const nextStatus = (battleSession.isHost && allFinished) ? "finished" : "playing";
+    syncMyBattleStateToCloud({ status: nextStatus, finished: true }, false).catch(() => {});
   }
   renderBattleResults();
 }
@@ -3637,10 +4252,11 @@ async function finishBattleMatch() {
 function renderBattleResults() {
   const listEl = $("#battleResultList");
   if (!listEl) return;
+  const totalQ = battleSession.questions?.length || battleSession.count || 10;
   const sorted = Object.values(battleSession.players || {}).sort((a, b) => (b.score || 0) - (a.score || 0));
   listEl.innerHTML = sorted.map((p, i) => {
-    const progNote = p.finished === false && p.progress !== undefined
-      ? ` <span class="sub-label">（解答中 ${p.progress}/${battleSession.questions.length}）</span>`
+    const progNote = p.finished === false
+      ? ` <span class="sub-label">（解答中 ${Math.min(totalQ, p.progress || 0)}/${totalQ}）</span>`
       : "";
     return `
       <div class="battle-player-row">
@@ -3659,17 +4275,32 @@ function leaveBattleRoom() {
 
   clearInterval(battleTimerId);
   setStudyLockMode(false);
-  if (battleRoomUnsub) { battleRoomUnsub(); battleRoomUnsub = null; }
+  stopBattleSubscriptions();
 
-  if (wasWaiting && !wasLocal && prevCode && firebaseReady && db) {
-    const pid = myPlayerId();
-    if (wasHost) {
-      updateDoc(doc(db, "battleRooms", prevCode), { status: "closed" }).catch(() => {});
-    } else if (deleteField) {
-      updateDoc(doc(db, "battleRooms", prevCode), { [`players.${pid}`]: deleteField() }).catch(() => {});
+  if (!wasLocal && prevCode && firebaseReady && db && currentUser) {
+    const pid = currentUser.uid;
+    // 自分のユーザードキュメント上のアクティブなルーム紐付けを解除
+    setDoc(doc(db, "users", pid), {
+      battleRoomCode: "",
+      battleState: {
+        roomCode: prevCode,
+        role: wasHost ? "host" : "guest",
+        status: "closed",
+        updatedAt: Date.now()
+      }
+    }, { merge: true }).catch(() => {});
+
+    if (wasWaiting) {
+      if (wasHost) {
+        setDoc(doc(db, "battleRooms", prevCode), { status: "closed", updatedAtMs: Date.now() }, { merge: true }).catch(() => {});
+      } else if (deleteField) {
+        updateDoc(doc(db, "battleRooms", prevCode), { [`players.${pid}`]: deleteField() }).catch(() => {});
+      }
     }
   }
   battleSession.roomCode = "";
+  battleSession.sessionId = "";
+  battleSession.status = "waiting";
 
   $("#battleWaitingRoom")?.classList.add("hidden");
   $("#battlePlayStage")?.classList.add("hidden");
@@ -4279,6 +4910,14 @@ function bindEvents() {
     }
     if (activeTab === "battle") {
       if (!$("#battlePickerPanel")?.classList.contains("hidden")) return;
+      if (
+        !$("#battleWaitingRoom")?.classList.contains("hidden") ||
+        !$("#battlePlayStage")?.classList.contains("hidden") ||
+        !$("#battleResultBox")?.classList.contains("hidden")
+      ) {
+        leaveBattleRoom();
+        return;
+      }
       openBattlePicker();
       return;
     }
@@ -4441,7 +5080,11 @@ function bindEvents() {
       const item = listenState.queue[listenState.index];
       if (!item) return;
       const newLv = Number(btn.dataset.listenRate);
-      setWordLevel(item.no, newLv);
+      if (item._derivKey) {
+        setDerivLevel(item._derivKey, newLv);
+      } else {
+        setWordLevel(item.no, newLv);
+      }
       // 再生中タイマーや音声は一切止めず、選択表示のみ更新してそのまま自動で次へ進める
       $$("[data-listen-rate]").forEach((b) => {
         b.classList.toggle("selected", Number(b.dataset.listenRate) === newLv);
@@ -4616,7 +5259,13 @@ function bindEvents() {
       e.stopPropagation();
       const item = fcQueue[fcIndex];
       if (!item) return;
-      setWordLevel(item.no, Number(btn.dataset.rate));
+      const isDerivMode = fcFormat === "deriv-en-ja" || fcFormat === "deriv-ja-en";
+      const dKey = isDerivMode ? (item._derivKey || item._deriv?.dKey || "") : "";
+      if (dKey) {
+        setDerivLevel(dKey, Number(btn.dataset.rate));
+      } else {
+        setWordLevel(item.no, Number(btn.dataset.rate));
+      }
       advanceFlashcardNext();
     });
   });
