@@ -884,6 +884,7 @@
 626,fall over,参,転倒する
 627,pressing,形,差し迫った
 627,pressure (on ~),名,（〜に対する）プレッシャー，圧力
+627,pressure,名,（〜に対する）プレッシャー，圧力
 632,shake one's head,反,首を横に振る（＊否定，拒否などを表す。）
 634,have a runny nose,参,鼻水が出る
 634,pick one's nose,参,鼻をほじる
@@ -893,8 +894,10 @@
 637,performance,名,遂行，演技，演奏，実績
 637,performer,名,演技者，演奏者，実行者
 638,adoption,名,採用，養子縁組
+638,option,名,選択肢
 640,scattered,形,散乱した，点在した
 640,sprinkle,参,（水，粉）をまき散らす
+640,stutter,他,どもる
 641,folding,形,折りたたみ式の
 641,unfold,反,展開する
 642,hanger,名,ハンガー，洋服掛け
@@ -904,6 +907,7 @@
 646,protection,名,保護
 646,protective,形,保護の
 647,twister,名,竜巻（←激しい渦巻き状の上昇気流）（≒tornado）
+647,twist,名,ねじれ
 648,skip rope,参,縄跳びをする
 648,skipping,名,〈米〉飛び級
 649,exposition,名,（万国）博覧会（＝expo.）
@@ -929,6 +933,7 @@
 662,recur,動,再発する
 664,requirement,名,必要となるもの，必要条件
 667,maintenance,名,維持
+667,retáin,☆,〜を保持する
 668,lasting,形,永続的な，長持ちする
 668,long-lasting,形,長続きする
 669,persistence,名,持続，粘り強さ
@@ -959,6 +964,7 @@
 683,organization,名,組織，まとめること
 683,organized,形,組織化された，うまくまとまった
 684,recognition,名,認識
+684,cognitive,形,認知的
 685,supposedly,副,おそらく
 685,supposition,名,仮定，想定
 686,assuming,接,〜と仮定すれば
@@ -967,9 +973,11 @@
 687,caregiver,名,世話をする人，介護士
 688,approval,名,承認
 688,disapprove (of ~),反,（〜に）反対する
+688,disapprove,反,（～に）反対する
 689,noticeable,形,目立った，注目に値する
 690,awareness,名,意識，認識
 690,unaware,反,気がついていない
+690,warn,他,警告する
 691,consciousness,名,意識
 691,health-conscious,形,健康を意識した
 691,unconscious,反,無意識の，意識を失った
@@ -986,8 +994,10 @@
 696,memoirs,参,回顧録
 696,memorization,名,暗記
 696,memory,名,記憶力，思い出
+696,mémoires,名,回顧録
 699,recollect,参,〜を思い出す（＊recall より堅い語。）
 699,recollection,参,思い出，回想
+702,bánish,☆,〜を追放する
 703,elimination,名,排除，予選
 704,recycle,参,〜を再利用する（←別のものに作り変える）
 705,removal,名,除去，移動
@@ -1000,6 +1010,7 @@
 708,preservation,名,保護，保存，維持
 708,sanctuary,参,禁猟区
 709,disastrous,形,大災害を引き起こす，悲惨な
+709,astrológy,参,占星術
 710,a (fixed) star,参,恒星
 710,a moon,参,衛星
 710,planetary,形,惑星の
@@ -1023,19 +1034,26 @@
 718,pollinate,他,〜に受粉する
 719,a drowned man,参,溺れ死んだ人
 719,a drowning man,参,溺れて（死にかけて）いる人
+719,a drowning person,参,溺れて(死にかけて)いる人
+719,a drowned person,参,溺れ死んだ人
 720,leakage,名,漏れ
 722,atmospheric,形,大気の
 722,the ozone layer,参,オゾン層
+723,broadcast,動,放送する
 724,humidifier,名,加湿器
 724,humidity,名,湿度，湿気の多さ
+724,human,名,人間
 725,acid rain,参,酸性雨
 725,carbon dioxide,参,二酸化炭素
 725,frigid,反,極寒の，寒帯の
 725,subtropical,参,亜熱帯の
 725,the temperate zone,参,温帯
 726,lunar,参,月の
+726,sun,参,太陽
 727,cross-species,参,異種間の
 727,subspecies,参,亜種
+728,agricultural chemicals,参,全般としての農薬
+728,insecticide,参,特に虫に限定した殺虫剤
 729,a fire extinguisher,参,消火器
 729,active,反,活動的な
 729,extinction,名,絶滅
@@ -1052,6 +1070,7 @@
 734,generosity,名,気前のよさ
 734,stingy,反,ケチな
 735,intellect,名,知性
+735,intellectual,名,知識人，インテリ
 736,curiosity,名,好奇心
 737,imaginable,形,想像できる，考えうる限りの
 737,imaginary,形,架空の
@@ -1070,17 +1089,20 @@
 748,sincerely,副,誠実に
 748,sincerity,名,誠実，誠意
 749,boastful,反,自慢している，鼻にかけている
+749,moderate,形,適度な
 750,clever,反,利口な
 750,stupidity,名,愚かな行為[発言]
 751,indifference,名,無関心
 752,late,反,遅れて
 752,punctually,副,時間きっちりに
+752,púncture,⭐️,（タイヤの）パンク
 753,brave,反,勇敢な
 753,chicken,参,弱虫
 753,cowardice,名,臆病
 753,cowardly,形,臆病な
 754,precisely,副,正確に，ちょうど
 754,precision,名,正確さ
+754,concíse,⭐️,簡潔な
 755,accuracy,名,正確さ
 755,accurately,副,正確に
 755,inaccurate,反,不正確な
@@ -1139,6 +1161,9 @@
 792,genuine,反,本物の
 793,risk,名,危険（性）
 793,risk doing,他,〜の危険を冒す
+793,take a risk,参,覚悟して危険を冒す
+793,run the risk of 〜,参,結果的に〜という危険を冒す
+793,be at risk (of 〜),参,〜の危険にさらされている
 794,even,反,偶数の
 795,ignorance,名,無知，無学
 797,invalid,反,妥当でない，有効でない
@@ -1150,6 +1175,8 @@
 800,availability,名,利用できること，有効性
 801,practically,副,事実上，実際的に
 801,theoretical,反,理論上の
+801,theoreticaI,反,理論上の
+801,practicaliy,副,事実上，実際に
 802,concrete,反,具体的な
 803,newly,参,新たに
 803,renew,参,〜を一新する
@@ -1158,6 +1185,7 @@
 805,rapidity,名,急速さ
 805,rapidly,副,急速に（＝with rapidity）
 806,urgency,名,緊急性
+806,urge,動,〜をせきたてる，〜に強く迫る
 807,deep,反,深い
 808,a mechanical pencil,参,シャープペンシル
 808,sharpen,動,〜を鋭くする
@@ -1180,8 +1208,14 @@
 818,automatic,反,自動の
 819,alive,参,生きている
 819,liken (A to B),他,（A）を（Bに）例える
+819,liken,他,(A)を(Bに)例える
 821,tendency,名,傾向
 822,deserving (of ~),形,（〜に）値する
+822,deserving,形,（〜に）値する
+823,fragile,☆,壊れやすい
+823,fracture,☆,骨折，砕けること
+824,range,名,列
+825,escargot,☆,エスカルゴ
 826,uniquely,副,比類なく，独自に
 827,particularly,副,特に，とりわけ
 828,type,名,型，典型
@@ -1195,6 +1229,8 @@
 833,countermeasures,名,対抗策
 833,immeasurable,形,計り知れない
 833,measurement,名,測定
+834,decrease,類,減少する
+834,turn down,類,断る
 837,disproportionate,形,不釣り合いな
 840,mass-produce,他,〜を大量生産する
 840,massive,形,巨大な，大量の
@@ -1202,9 +1238,11 @@
 844,arrangement,名,手配，取り決め，配列
 845,adaptable,形,適応力がある
 845,adaptation,名,適応
+846,mátch,名,（火をつける）マッチ（棒）
 847,a fitting room,参,試着室
 847,fitness,名,健康
 847,one-size-fits-all,参,フリーサイズの
+847,fitting room,参,試着室
 848,emergent,形,緊急の，新興の
 849,occasional,形,時折の
 849,occasionally,副,時折
@@ -1213,9 +1251,14 @@
 850,deliberate,反,意図的な
 851,currency,名,通貨（←流通しているもの）
 851,currently,副,現在
+851,local currency,,地元の通貨
+851,cryptocurrency,,暗号通貨，仮想通貨
 853,perpetual,参,絶え間ない（＊マイナスイメージのことが多い。）
 853,temporary,反,一時的な
+853,perm,,(髪の毛の)パーマ
+853,perpetual snow,,万年雪
 854,ex-,参,前の
+854,ex-boyfriend,,元彼(←前の彼氏)
 855,formerly,副,以前は
 855,incumbent,反,現職の
 855,the latter,反,後者
@@ -1238,16 +1281,22 @@
 869,envelop,動,（毛布や霧などで）〜を包む
 869,postcard,参,はがき
 871,pack,参,〜を荷作りする
+872,contain,参,～を含む
+874,item,参,品物
 875,luxurious,形,豪華な
 875,simple,反,質素な
 876,buy ~ in cash,参,〜を現金で買う
+877,millionaire,☆,百万長者，金持ち
 878,book,参,（主に〈英〉）〜を予約する
 878,non-reserved seats,参,自由席（←予約されていない席）
 878,reserve,他/名,〜を予約する／禁猟区
 878,reserved,形,控え目な
 878,unreserved seats,参,自由席（←予約されていない席）
+878,non-reserved [unreserved] seats,参,自由席
 879,fussy,形,すぐ騒ぎ立てる，口うるさい
 880,rewarding,形,やりがいのある
+880,award,☆,賞
+881,fare,☆,運賃
 882,receipt,名,領収書，受領
 882,receptionist,名,ホテルの受付係
 882,receptive,形,受け入れようとする
@@ -1260,6 +1309,7 @@
 886,oversleep,自,寝過ごす
 886,wake-up call,参,（ホテルなどの）モーニングコール
 887,a ticket office,参,（駅，劇場の）切符売り場
+887,vendor,参,売り子，行商人
 889,appoint,他,〜を任命する，（時間や場所）を指定する
 889,appointed,形,任命[指定]された
 890,consultant,名,コンサルタント（←ある分野において専門的な知識を持ち，顧客の相談に応じたり，助言を提供したりする人）
@@ -1272,14 +1322,23 @@
 895,a dish towel,参,（食器を拭く）布巾
 895,wiper,名,（車の）ワイパー（←車の前面の窓ガラスにかかる雨滴や汚れを拭い取る装置）
 896,sweeping,形,広範囲にわたる，全面的な
+897,trans-,参,越えて
+897,-fer,参,運ぶ
 898,divorced,形,離婚した
 898,marriage,反,結婚
 898,marry,反,〜と結婚する
 899,fatal,形,致命的な，運命を決めるような（←文字どおり，人の死を引き起こすこともある。）
 899,fatality,名,死者数
+899,fámous,参,有名な
 900,destine,他,〜を運命づける
+901,táste,参,舌で味わう味
+901,sméll,参,鼻で感じる香り
+902,scént,参,かすかな快い香り
+902,ódor,参,タバコなどの強烈な臭い
 904,bitterly,副,激しく
 904,sweet,反,甘い
+907,"a business[residential, school] district",,ビジネス街[住宅街， 学区]
+907,Washington D.C. (District of Columbia),,ワシントン・コロンビア特別区
 908,facilitate,他,〜を簡単にする
 909,breadth,参,幅（＊やや堅い表現）（←broad）
 909,depth,参,深さ（←deep）
@@ -1294,15 +1353,20 @@
 912,be preoccupied with ~,参,〜で頭がいっぱいだ（←あらかじめ占有されている）
 912,occupancy,名,占有
 912,occupation,名,職業，占領
+912,be preoccupied with,参,～で頭がいっぱいだ
 913,surroundings,名,（物的）環境（←取り囲むもの）
 914,classic,名/形,古典文学／最高級の，典型的な
 915,civilize,他,〜を洗練させる，文明化する
 915,civilized,形,文明化した
+916,legacy,参,遺産
+917,describe,☆,〜を描く
+917,scribble,,落書きする
 919,literary,形,文学の
 920,comedy,反,喜劇
 920,comic,反,喜劇的な
 920,tragic,形,悲劇的な
 921,prose,参,散文
+923,terminal,☆,鉄道などの終着駅
 924,saying,参,ことわざ，言い回し（＊a proverb＝a well-known saying）
 925,the standard language,反,標準語
 926,fluency,名,流暢さ
@@ -1335,16 +1399,20 @@
 939,job seeker,参,求職者
 940,entertainer,名,エンターテイナー，楽しませる人
 940,entertainment,名,娯楽，歓待
+940,the entertainment world,熟,芸能界
 941,amusement,名,楽しみ，娯楽
 941,amusing,形,（人にとって）愉快な
+941,an amusement park,熟,遊園地
 942,attraction,名,魅力，引きつけるもの
 942,attractive,形,魅力的な
 943,fascinating,形,魅力的な
 943,fascination,名,魅了
 944,absorption,名,吸収，熱中
 945,fondly,副,哀れしく
+945,fondly remember ～,,～を懐かしく思い出す
 946,scared,参,案山子（←カラスを怯えさせる物）
 946,scary,形,（人が）怖がって
+946,be scared of ～,,～を怖がる
 947,a car alarm,参,自動車の盗難警報装置
 947,a fire alarm,参,火災報知器
 947,alarming,形,驚くべき
@@ -1352,6 +1420,8 @@
 948,amazed,形,びっくりした
 948,amazing,形,びっくりさせるような
 948,maze,参,迷路
+948,A is amazed to do / at ～,,Aが～して驚く／～に驚く
+948,A is amazing.,,Aは驚きである（驚くほどすごい）
 949,irritating,形,いらいらさせる，不快な
 949,irritation,名,いらだち，炎症
 950,upsetting,形,（人を）動揺させる，悩ませる
@@ -1361,6 +1431,8 @@
 952,confusion,形,混乱［困惑］させる
 953,a wild boar,参,イノシシ
 953,boredom,形,うんざりして，退屈して（←退屈させられた）
+953,boring,形,つまらない
+953,bored,形,うんざりして，退屈して
 954,frustrated,形,欲求不満を抱いた
 954,frustrating,形,欲求不満［挫折感］を抱かせるような
 954,frustration,名,欲求不満，挫折
@@ -1368,7 +1440,9 @@
 955,disappointment,形,失望させる（ような）
 956,embarrassing,形,恥ずかしい思いをした，当惑した
 956,embarrassment,形,（人を）当惑させるような，みっともない
+957,shameful,注,物に対しては使用する
 958,unease,名,不安，心配
+958,anxious,反,より強く不安な
 959,hesitant,形,ためらって
 959,hesitation,名,ためらい
 960,be happy to do,反,喜んで〜する
@@ -1388,12 +1462,15 @@
 969,apathy,反,無関心（a-「否定」）
 969,sympathetic (to ~ ),形,（〜に）同情［共感］している
 969,sympathize (with (人)),自,（（人）に）同情する，共感する
+969,sympathize,自,(人)に同情する，共感する
+969,sympathetic,形,(～に)同情[共感]している
 970,ashamed,形,恥じる
 970,shameful,形,恥ずかしい
 971,confident,形,機密の（←信頼に基づく）
 971,confidential,形,自信がある
 971,self-confidence,名,自信
 972,courageous,形,（精神的強さを示して）勇敢な
+972,encourage,他,～を励ます
 973,compassion,参,（苦しみに耐えようとする）同情（com-「共に」＋-passion「情熱」）
 973,passionate,形,情熱的な
 974,sorrowful,形,悲しみに満ちた
@@ -1414,14 +1491,17 @@
 986,partly,形,大きい，多い
 987,excessive,形/動,適度な／（公正な立場で）〜の進行役をする
 987,moderator,名,司会者（←争いを適度にする人）
+987,moderate,他,（公正な立場でに）の進行役をする
 989,obvious,反,明白な
 989,subtly,副,微妙に
+989,textile,☆,織物
 992,necessary,他,〜を必要とする
 992,necessitate,形,必要な
 992,necessity,名,必要性
 994,ironic,形,皮肉な
 994,irony,名,皮肉
 995,over and over,参,何度も繰り返して
+996,clockwise,☆,時計回りの(←時計の方法で)
 998,worthless,形,価値のない
 998,worthwhile,形,やりがいがある
 998,worthy,形,価値がある
@@ -1429,6 +1509,8 @@
 999,accordingly,副,したがって，それに応じて
 1000,(even) though S V,参,SがVするけれども
 1000,although S V,参,SがVするけれども
+1000,although[(even) though] SV,参,～だが
+1000,although [(even) though] SV,参,〜だが
 1001,opponent,名,反対者，対戦相手
 1001,proponent,名,支持者，提唱者
 1001,proposal,名,提案，プロポーズ

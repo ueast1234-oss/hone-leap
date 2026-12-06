@@ -86,7 +86,8 @@
         var rawP = localStorage.getItem("hone_prefs_v2") || localStorage.getItem("hone_prefs_v1");
         if (rawP) {
           var p = JSON.parse(rawP);
-          var th = p.theme === "light-mist" ? "mist" : (p.theme || "mist");
+          var validThemes = ["mist", "night-charcoal", "sage-mist", "dusty-rose"];
+          var th = validThemes.indexOf(p.theme) !== -1 ? p.theme : "mist";
           document.documentElement.setAttribute("data-theme", th);
           document.body.setAttribute("data-theme", th);
           if (p.fontFamily) document.body.setAttribute("data-font", p.fontFamily);
@@ -523,6 +524,10 @@
               <option value="deriv-ja-en">派生語（日本語 → 英語）</option>
             </select>
           </div>
+          <div class="setup-row">
+            <label class="filter-label" for="fcLimitInput">問題数</label>
+            <input type="number" id="fcLimitInput" class="num-input" min="1" max="2300" placeholder="全問" />
+          </div>
         </div>
 
         <!-- 確認テスト設定（ランダム出題固定・1問ずつ固定） -->
@@ -747,6 +752,9 @@
               <button type="button" class="q-key" data-key="n">n</button>
               <button type="button" class="q-key" data-key="m">m</button>
               <button type="button" id="qSpellBackBtn" class="q-key q-key-fn" aria-label="1文字消す">⌫</button>
+            </div>
+            <div class="qwerty-row">
+              <button type="button" class="q-key q-key-space" data-key=" ">Space</button>
             </div>
           </div>
         </div>
@@ -1031,6 +1039,9 @@
                 <button type="button" class="q-key" data-bkey="m">m</button>
                 <button type="button" id="battleSpellBackBtn" class="q-key q-key-fn" aria-label="1文字消す">⌫</button>
               </div>
+              <div class="qwerty-row">
+                <button type="button" class="q-key q-key-space" data-bkey=" ">Space</button>
+              </div>
             </div>
           </div>
         </div>
@@ -1219,8 +1230,9 @@
           <label class="filter-label" for="setTheme">テーマカラー</label>
           <select id="setTheme" class="select-input">
             <option value="mist" selected>ライトミスト</option>
-            <option value="matte-blue">マットブルー</option>
-            <option value="dark-slate">ダークスレート</option>
+            <option value="night-charcoal">ナイトチャコール</option>
+            <option value="sage-mist">セージミスト</option>
+            <option value="dusty-rose">ダスティローズ</option>
           </select>
         </div>
       </div>
