@@ -12,5 +12,16 @@
       { "label": "Part 4 (1401〜2000)", "start": 1401, "end": 2000 },
       { "label": "＋α (2001〜2300)", "start": 2001, "end": 2300 }
     ]
+  },
+  {
+    "id": "systan",
+    "title": "システム英単語",
+    "wordsCsv": "./data/systan.csv",
+    "parts": [
+      { "label": "Stage 1 (1〜600)", "start": 1, "end": 600 },
+      { "label": "Stage 2 (601〜1200)", "start": 601, "end": 1200 },
+      { "label": "Stage 3 (1201〜1700)", "start": 1201, "end": 1700 },
+      { "label": "Stage 4 (1701〜2027)", "start": 1701, "end": 2027 }
+    ]
   }
 ]
