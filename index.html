@@ -725,6 +725,11 @@
             </div>
           </div>
 
+          <!-- 大画面向け：画面キーボード表示切替（物理キーボード利用者用） -->
+          <div class="kbd-toggle-row">
+            <button type="button" id="btnToggleQuizKeyboard" class="kbd-toggle-btn" data-toggle-kbd>画面キーボードを隠す</button>
+          </div>
+
           <!-- 専用QWERTYキーボード -->
           <div id="qSpellKeyboard" class="qwerty-board glass">
             <div class="qwerty-row">
@@ -1012,6 +1017,10 @@
               </div>
             </div>
 
+            <div class="kbd-toggle-row">
+              <button type="button" id="btnToggleBattleKeyboard" class="kbd-toggle-btn" data-toggle-kbd>画面キーボードを隠す</button>
+            </div>
+
             <div id="battleSpellKeyboard" class="qwerty-board glass">
               <div class="qwerty-row">
                 <button type="button" class="q-key" data-bkey="q">q</button>
@@ -1113,6 +1122,7 @@
 
     <!-- ==================== 5. 記録画面 ==================== -->
     <section id="view-progress" class="view">
+      <div class="progress-donuts-grid">
       <div class="glass-card hero-card">
         <div class="hero-head">
           <h2 class="section-heading" style="margin:0;">見出し語の定着度</h2>
@@ -1170,6 +1180,7 @@
           </div>
         </div>
         <div id="progExampleLegend" class="legend-row"></div>
+      </div>
       </div>
 
       <!-- 月間学習カレンダー（記録画面） -->

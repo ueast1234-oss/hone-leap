@@ -1369,30 +1369,59 @@ html, body {
 /* =========================================================
    タブレット・PC（横幅 768px 以上）のワイド画面対応
    ========================================================= */
+.kbd-toggle-row {
+  display: none;
+  justify-content: flex-end;
+  margin-top: -2px;
+}
+.kbd-toggle-btn {
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  color: var(--text-sub);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+.kbd-toggle-btn:hover {
+  color: var(--text-main);
+  background: var(--glass-bg-strong);
+}
+body.kbd-hidden .qwerty-board {
+  display: none !important;
+}
+.progress-donuts-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 @media (min-width: 768px) {
   :root {
-    --max-w: 920px;
+    --max-w: 1040px;
     --nav-h: 64px;
   }
 
-  .app-shell { padding: 16px 28px calc(var(--nav-h) + 96px); }
-  .app-header { padding: 8px 6px 14px; }
-  .app-title { font-size: 1.35rem; }
+  .app-shell { padding: 18px 32px calc(var(--nav-h) + 96px); }
+  .app-header { padding: 8px 6px 16px; }
+  .app-title { font-size: 1.4rem; }
 
   #view-home.active {
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-    gap: 16px;
+    gap: 18px;
     align-items: start;
   }
   #view-home > .action-grid { margin-top: 0; grid-template-columns: 1fr; gap: 12px; }
   #view-home > .calendar-card { grid-column: 1 / -1; margin-top: 0; }
-  .action-tile { padding: 18px 20px; }
+  .action-tile { padding: 20px 22px; }
 
   #view-vocab.active {
     display: grid;
-    grid-template-columns: 310px minmax(0, 1fr);
-    gap: 16px;
+    grid-template-columns: 320px minmax(0, 1fr);
+    gap: 18px;
     align-items: start;
   }
   #view-vocab > .filter-card { position: sticky; top: 68px; margin-bottom: 0; }
@@ -1411,21 +1440,98 @@ html, body {
   #paperReadyPanel,
   #flashcardStage,
   #quizStage,
-  #paperStage {
-    max-width: 680px;
+  #paperStage,
+  #battleLobby,
+  #battleWaitingRoom,
+  #battlePlayStage,
+  #battleResultBox {
+    max-width: 820px;
+    width: 100%;
     margin-left: auto;
     margin-right: auto;
   }
-  .flashcard-face,
-  .flashcard-box { min-height: 330px; }
 
+  /* フラッシュカード大画面拡大 */
+  .flashcard-face,
+  .flashcard-box { min-height: 390px; }
+  .flashcard-face { padding: 28px 34px; }
+  .fc-word-main { font-size: 2.35rem; }
+  .fc-word-main.is-ja { font-size: 1.65rem; }
+  .fc-meaning-main { font-size: 1.35rem; }
+  .fc-example-box { font-size: 1rem; padding: 14px 16px; }
+  .fc-controls .primary-btn,
+  .fc-controls .sub-btn { padding: 13px 20px; font-size: 0.96rem; }
+
+  /* 確認テスト・リアルタイム対戦カード大画面拡大 */
+  .stage-meta { font-size: 0.96rem; }
+  .quiz-card,
+  .battle-question-card {
+    padding: 28px 34px;
+    gap: 14px;
+  }
+  .spell-stage { gap: 16px; }
+  .spell-meaning {
+    font-size: 1.55rem;
+    margin: 14px 0 6px;
+    line-height: 1.5;
+  }
+  .spell-subnote {
+    font-size: 0.98rem;
+  }
+  .spell-input-box {
+    min-height: 70px;
+    padding: 16px 24px;
+    font-size: 2rem;
+    letter-spacing: 0.08em;
+  }
+  .spell-judge-badge { font-size: 1.22rem; }
+  .spell-correct-word { font-size: 1.52rem; }
+  .battle-scoreboard { gap: 10px; margin-bottom: 10px; }
+  .battle-score-chip { font-size: 0.94rem; padding: 8px 14px; }
+
+  /* iPadタッチ向け大型キーボード + PC向け表示切替トグル */
+  .kbd-toggle-row { display: flex; }
+  .qwerty-board {
+    padding: 14px 12px;
+    gap: 10px;
+  }
+  .qwerty-row { gap: 8px; }
+  .q-key {
+    max-width: 68px;
+    height: 56px;
+    font-size: 1.24rem;
+    border-radius: 12px;
+  }
+  .q-key.q-key-fn {
+    max-width: 98px;
+    font-size: 0.9rem;
+  }
+  .q-key.q-key-space {
+    max-width: 360px;
+  }
+
+  /* リスニングオーバーレイ大画面拡大 */
+  .listen-card {
+    max-width: 680px;
+    padding: 28px 34px;
+  }
+  .listen-en { font-size: 2.2rem; }
+  .listen-ja { font-size: 1.4rem; }
+
+  /* 記録画面：定着度ドーナツを横並びグリッド表示 */
   #view-progress.active {
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    max-width: 720px;
+    gap: 18px;
+    max-width: 960px;
     margin-left: auto;
     margin-right: auto;
+  }
+  .progress-donuts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+    align-items: stretch;
   }
 
   #view-settings.active {
@@ -1436,11 +1542,11 @@ html, body {
   }
   #view-settings > .sync-banner { grid-column: 1 / -1; margin-bottom: 0; }
 
-  .bottom-nav { max-width: 640px; bottom: 16px; }
-  .nav-tab { flex-direction: row; gap: 6px; font-size: 0.8rem; }
+  .bottom-nav { max-width: 680px; bottom: 16px; }
+  .nav-tab { flex-direction: row; gap: 6px; font-size: 0.82rem; }
   .floating-red-bar {
-    left: max(calc(50% - 460px + 28px + 326px), 354px);
-    right: max(calc(50% - 460px + 28px), 28px);
+    left: max(calc(50% - 520px + 32px + 338px), 370px);
+    right: max(calc(50% - 520px + 32px), 32px);
     width: auto;
     max-width: none;
     transform: none;

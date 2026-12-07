@@ -94,6 +94,7 @@ const DEFAULT_PREFS = {
   autoAudio: true,
   keepPosOnRed: true,
   showFirstChar: true,
+  hideOnScreenKeyboard: false,
   fontSize: "md",
   fontFamily: "sans",
   theme: "mist"
@@ -383,6 +384,12 @@ function applyPrefsToDom() {
 
   const metaTheme = $("#metaThemeColor");
   if (metaTheme) metaTheme.setAttribute("content", THEME_COLORS[theme] || "#edf3f8");
+
+  const hideKbd = Boolean(prefs.hideOnScreenKeyboard);
+  document.body.classList.toggle("kbd-hidden", hideKbd);
+  $$("[data-toggle-kbd]").forEach((btn) => {
+    btn.textContent = hideKbd ? "画面キーボードを表示" : "画面キーボードを隠す";
+  });
 
   updateRedSheetClasses();
 }
@@ -5659,8 +5666,18 @@ function bindEvents() {
     if (item) speakEnglish(spellAudioTargetWord || item.word);
   });
 
+  $$("[data-toggle-kbd]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      prefs.hideOnScreenKeyboard = !prefs.hideOnScreenKeyboard;
+      saveLocalPrefs();
+      applyPrefsToDom();
+    });
+  });
+
   window.addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag = (document.activeElement?.tagName || "").toUpperCase();
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
     // 1) 確認テストのタイピング入力中
     if (activeTab === "study" && !$("#quizStage")?.classList.contains("hidden") && !$("#quizSpellBox")?.classList.contains("hidden")) {
@@ -5670,6 +5687,9 @@ function bindEvents() {
       } else if (e.key === "Backspace" && !spellJudged) {
         e.preventDefault();
         handleSpellBackspace();
+      } else if (e.key === "Escape" && !spellJudged) {
+        e.preventDefault();
+        handleSpellClear();
       } else if (e.key === "Enter") {
         e.preventDefault();
         if (!spellJudged) evaluateSpellSubmission();
@@ -5678,7 +5698,61 @@ function bindEvents() {
       return;
     }
 
-    // 2) リアルタイム対戦のタイピング入力中
+    // 2) 確認テスト（英単語→日本語：自己採点）
+    if (activeTab === "study" && !$("#quizStage")?.classList.contains("hidden") && !$("#quizSingleBox")?.classList.contains("hidden")) {
+      const answerHidden = $("#qSingleAnswerArea")?.classList.contains("hidden");
+      if ((e.key === " " || e.key === "Enter") && answerHidden) {
+        e.preventDefault();
+        $("#qBtnReveal")?.click();
+      } else if (!answerHidden && !singleJudged) {
+        if (e.key === "1" || e.key === "x" || e.key === "X") {
+          e.preventDefault();
+          $("#qBtnWrong")?.click();
+        } else if (e.key === "2" || e.key === "o" || e.key === "O") {
+          e.preventDefault();
+          $("#qBtnCorrect")?.click();
+        }
+      } else if (singleJudged && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        $("#qSingleNextBtn")?.click();
+      }
+      return;
+    }
+
+    // 3) フラッシュカード学習中
+    if (activeTab === "study" && !$("#flashcardStage")?.classList.contains("hidden")) {
+      if (e.key === " ") {
+        e.preventDefault();
+        if (!fcFlipped) {
+          fcFlipped = true;
+          renderFlashcard(true);
+        }
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (!fcFlipped) {
+          fcFlipped = true;
+          renderFlashcard(true);
+        } else {
+          advanceFlashcardNext();
+        }
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        $("#fcPrevBtn")?.click();
+      } else if (e.key === "ArrowRight" && fcFlipped) {
+        e.preventDefault();
+        advanceFlashcardNext();
+      } else if ((e.key === "1" || e.key === "2" || e.key === "3") && fcFlipped) {
+        e.preventDefault();
+        $(`#fcBack [data-rate="${e.key}"]`)?.click();
+      } else if (e.key === "a" || e.key === "A") {
+        e.preventDefault();
+        const item = fcQueue[fcIndex];
+        if (item) speakEnglish(fcFlipped ? getFlashcardBackAudioText(item) : getFlashcardFrontAudioText(item));
+      }
+      return;
+    }
+
+    // 4) リアルタイム対戦のタイピング入力中
     if (activeTab === "battle" && !$("#battlePlayStage")?.classList.contains("hidden")) {
       if (/^[a-zA-Z ]$/.test(e.key) && !battleSession.answeredCurrent) {
         e.preventDefault();
@@ -5686,6 +5760,9 @@ function bindEvents() {
       } else if (e.key === "Backspace" && !battleSession.answeredCurrent) {
         e.preventDefault();
         handleBattleBackspace();
+      } else if (e.key === "Escape" && !battleSession.answeredCurrent) {
+        e.preventDefault();
+        handleBattleClear();
       } else if (e.key === "Enter" && !battleSession.answeredCurrent) {
         e.preventDefault();
         submitBattleSpelling(false);
