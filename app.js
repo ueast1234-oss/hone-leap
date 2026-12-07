@@ -40,9 +40,28 @@ const STORAGE_KEYS = {
   CACHE_WORDS: "hone_words_cache_v2",
   CACHE_EXAMPLES: "hone_examples_cache_v3",
   CACHE_DERIVATIVES: "hone_derivatives_cache_v3",
+  CACHE_BOOKS: "hone_books_catalog_v1",
+  CACHE_BOOK_PREFIX: "hone_book_csv_v1_",
   GUEST_MODE: "hone_guest_mode_v1",
   DISMISS_RECOVERY: "hone_dismiss_recovery_v1"
 };
+
+const DEFAULT_BOOKS_CATALOG = [
+  {
+    id: "leap",
+    title: "英単語LEAP",
+    wordsCsv: "./data/words.csv",
+    examplesCsv: "./data/examples.csv",
+    derivativesCsv: "./data/derivatives.csv",
+    parts: [
+      { label: "Part 1 (1〜400)", start: 1, end: 400 },
+      { label: "Part 2 (401〜1000)", start: 401, end: 1000 },
+      { label: "Part 3 (1001〜1400)", start: 1001, end: 1400 },
+      { label: "Part 4 (1401〜2000)", start: 1401, end: 2000 },
+      { label: "＋α (2001〜2300)", start: 2001, end: 2300 }
+    ]
+  }
+];
 
 const SYNTHETIC_EMAIL_DOMAINS = [
   "hone.local",
@@ -67,6 +86,8 @@ const VIEW_TITLES = {
 };
 
 const DEFAULT_PREFS = {
+  bookId: "leap",
+  bookGoals: {}, // { [bookId]: { min, max } }
   goalMin: 1,
   goalMax: 100,
   voiceAccent: "en-US",
@@ -84,8 +105,10 @@ const DEFAULT_STATE = {
   recoveryEmail: "",
   nickname: "",
   friendId: "",
-  levels: {}, // { [no]: 0 | 1 | 2 | 3 } 見出し語の習熟度
-  streaks: {}, // { [no]: number } 見出し語の確認テストでの連続正解数
+  levels: {}, // { [no]: 0 | 1 | 2 | 3 } 見出し語の習熟度（LEAP互換）
+  streaks: {}, // { [no]: number } 見出し語の確認テストでの連続正解数（LEAP互換）
+  wordLevels: {}, // { [normalizedWord]: 0 | 1 | 2 | 3 } 全単語帳共通の見出し語習熟度
+  wordStreaks: {}, // { [normalizedWord]: number } 全単語帳共通の連続正解数
   derivLevels: {}, // { [dKey]: 0 | 1 | 2 | 3 } 派生語・関連語の独立した習熟度
   derivStreaks: {}, // { [dKey]: number } 派生語・関連語の連続正解数
   exampleLevels: {}, // { [exKey]: 0 | 1 | 2 | 3 } 例文の独立した習熟度
@@ -137,10 +160,12 @@ let syncTimer = null;
 let lastSyncTimeStr = "";
 let skipRecoveryThisSession = false;
 
+let booksCatalog = structuredClone(DEFAULT_BOOKS_CATALOG);
+let currentBookId = "leap";
 let wordsData = [];
 let wordsByNo = new Map();
-let examplesMap = new Map(); // no -> [{ rawEn, en, ja }]
-let derivativesMap = new Map(); // no -> [{ no, word, pos, meaning }]
+let examplesMap = new Map(); // no -> [{ rawEn, en, ja, exKey }]
+let derivativesMap = new Map(); // no -> [{ no, word, pos, meaning, dKey }]
 
 let state = structuredClone(DEFAULT_STATE);
 let prefs = structuredClone(DEFAULT_PREFS);
@@ -325,9 +350,19 @@ function loadLocalPrefs() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (!THEME_COLORS[parsed.theme]) parsed.theme = "mist";
-      prefs = { ...DEFAULT_PREFS, ...parsed };
+      prefs = {
+        ...DEFAULT_PREFS,
+        ...parsed,
+        bookGoals: (parsed.bookGoals && typeof parsed.bookGoals === "object") ? parsed.bookGoals : {}
+      };
     }
   } catch (_) {}
+  currentBookId = prefs.bookId || "leap";
+  const savedGoal = prefs.bookGoals?.[currentBookId];
+  if (savedGoal && savedGoal.min && savedGoal.max) {
+    prefs.goalMin = Number(savedGoal.min);
+    prefs.goalMax = Number(savedGoal.max);
+  }
   vocabMin = prefs.goalMin || 1;
   vocabMax = prefs.goalMax || 100;
   applyPrefsToDom();
@@ -358,12 +393,15 @@ function loadLocalState() {
     if (raw) {
       const parsed = JSON.parse(raw);
       const normalizedLevels = extractNormalizedLevelsMap(parsed);
+      const normalizedWordLevels = extractNormalizedWordLevelsMap(parsed);
       const normalizedDerivLevels = extractNormalizedDerivLevelsMap(parsed);
       const normalizedExampleLevels = extractNormalizedExampleLevelsMap(parsed);
       state = {
         ...DEFAULT_STATE,
         ...parsed,
         levels: Object.keys(normalizedLevels).length > 0 ? normalizedLevels : (parsed.levels || {}),
+        wordLevels: Object.keys(normalizedWordLevels).length > 0 ? normalizedWordLevels : (parsed.wordLevels || {}),
+        wordStreaks: (parsed.wordStreaks && typeof parsed.wordStreaks === "object") ? parsed.wordStreaks : {},
         derivLevels: Object.keys(normalizedDerivLevels).length > 0 ? normalizedDerivLevels : (parsed.derivLevels || {}),
         derivStreaks: (parsed.derivStreaks && typeof parsed.derivStreaks === "object") ? parsed.derivStreaks : {},
         exampleLevels: Object.keys(normalizedExampleLevels).length > 0 ? normalizedExampleLevels : (parsed.exampleLevels || {}),
@@ -385,6 +423,8 @@ function saveLocalState(markUpdated = true) {
     const toStore = {
       ...state,
       ratings: state.levels || {},
+      wordLevels: state.wordLevels || {},
+      wordStreaks: state.wordStreaks || {},
       derivLevels: state.derivLevels || {},
       derivStreaks: state.derivStreaks || {},
       exampleLevels: state.exampleLevels || {},
@@ -444,11 +484,74 @@ function recordStudiedItemToday(studyKey) {
   state.studyLog[today] = Math.max(Number(state.studyLog[today] || 0), state.studiedIdsToday.length);
 }
 
+function normalizeWordKey(word) {
+  return String(word || "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function getWordLevel(no, wordObj = null) {
+  const w = wordObj || wordsByNo.get(Number(no));
+  const wKey = w ? normalizeWordKey(w.word) : "";
+  if (wKey && state.wordLevels && state.wordLevels[wKey] !== undefined) {
+    return Math.max(0, Math.min(3, Number(state.wordLevels[wKey] || 0)));
+  }
+  if (currentBookId === "leap" && state.levels && state.levels[String(no)] !== undefined) {
+    return Math.max(0, Math.min(3, Number(state.levels[String(no)] || 0)));
+  }
+  return 0;
+}
+
+function migrateLegacyLevelsToWordLevels() {
+  if (currentBookId !== "leap" || !wordsData.length) return;
+  if (!state.levels || typeof state.levels !== "object") state.levels = {};
+  if (!state.wordLevels || typeof state.wordLevels !== "object") state.wordLevels = {};
+  if (!state.streaks || typeof state.streaks !== "object") state.streaks = {};
+  if (!state.wordStreaks || typeof state.wordStreaks !== "object") state.wordStreaks = {};
+
+  let changed = false;
+  wordsData.forEach((w) => {
+    const wKey = normalizeWordKey(w.word);
+    if (!wKey) return;
+    const noKey = String(w.no);
+    const hasWordLv = state.wordLevels[wKey] !== undefined;
+    const hasNoLv = state.levels[noKey] !== undefined;
+
+    if (hasWordLv) {
+      const wLv = Math.max(0, Math.min(3, Number(state.wordLevels[wKey] || 0)));
+      if (Number(state.levels[noKey] || 0) !== wLv) {
+        state.levels[noKey] = wLv;
+        changed = true;
+      }
+    } else if (hasNoLv) {
+      const nLv = Math.max(0, Math.min(3, Number(state.levels[noKey] || 0)));
+      if (nLv > 0) {
+        state.wordLevels[wKey] = nLv;
+        changed = true;
+      }
+    }
+
+    if (state.wordStreaks[wKey] === undefined && Number(state.streaks[noKey] || 0) > 0) {
+      state.wordStreaks[wKey] = Number(state.streaks[noKey] || 0);
+      changed = true;
+    }
+  });
+  if (changed) {
+    saveLocalState(false);
+  }
+}
+
 function setWordLevel(no, lv) {
   const clamped = Math.max(0, Math.min(3, Number(lv) || 0));
-  if (!state.levels || typeof state.levels !== "object") state.levels = {};
-  state.levels[String(no)] = clamped;
-  recordStudiedItemToday(String(no));
+  if (!state.wordLevels || typeof state.wordLevels !== "object") state.wordLevels = {};
+  const w = wordsByNo.get(Number(no));
+  const wKey = w ? normalizeWordKey(w.word) : "";
+  if (wKey) {
+    state.wordLevels[wKey] = clamped;
+  }
+  if (currentBookId === "leap") {
+    if (!state.levels || typeof state.levels !== "object") state.levels = {};
+    state.levels[String(no)] = clamped;
+  }
+  recordStudiedItemToday(wKey ? `w:${wKey}` : String(no));
   saveLocalState(true);
 }
 
@@ -570,12 +673,62 @@ function syncMaxRangeInputs() {
   });
 }
 
+function getCurrentBookMeta() {
+  return booksCatalog.find((b) => b.id === currentBookId) || booksCatalog[0] || DEFAULT_BOOKS_CATALOG[0];
+}
+
+function getBookCsvCacheKey(bookId, kind) {
+  if (bookId === "leap") {
+    if (kind === "words") return STORAGE_KEYS.CACHE_WORDS;
+    if (kind === "examples") return STORAGE_KEYS.CACHE_EXAMPLES;
+    if (kind === "derivatives") return STORAGE_KEYS.CACHE_DERIVATIVES;
+  }
+  return `${STORAGE_KEYS.CACHE_BOOK_PREFIX}${bookId}_${kind}`;
+}
+
+function loadCachedBooksCatalogSync() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.CACHE_BOOKS);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        booksCatalog = parsed;
+      }
+    }
+  } catch (_) {}
+  if (!booksCatalog.some((b) => b.id === currentBookId)) {
+    currentBookId = booksCatalog[0]?.id || "leap";
+  }
+}
+
+async function fetchBooksCatalog() {
+  try {
+    const res = await fetch("./data/books.json");
+    if (res && res.ok) {
+      const parsed = await res.json();
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        booksCatalog = parsed;
+        try { localStorage.setItem(STORAGE_KEYS.CACHE_BOOKS, JSON.stringify(parsed)); } catch (_) {}
+      }
+    }
+  } catch (_) {}
+  if (!booksCatalog.some((b) => b.id === currentBookId)) {
+    currentBookId = booksCatalog[0]?.id || "leap";
+    prefs.bookId = currentBookId;
+    saveLocalPrefs();
+  }
+}
+
 // 起動0ms用：localStorage に保存済みのCSVキャッシュを同期読み込み
 function loadCachedVocabularySync() {
+  loadCachedBooksCatalogSync();
+  const book = getCurrentBookMeta();
+  examplesMap.clear();
+  derivativesMap.clear();
   try {
-    const cachedE = localStorage.getItem(STORAGE_KEYS.CACHE_EXAMPLES);
-    const cachedD = localStorage.getItem(STORAGE_KEYS.CACHE_DERIVATIVES);
-    const cachedW = localStorage.getItem(STORAGE_KEYS.CACHE_WORDS);
+    const cachedE = book.examplesCsv ? localStorage.getItem(getBookCsvCacheKey(book.id, "examples")) : "";
+    const cachedD = book.derivativesCsv ? localStorage.getItem(getBookCsvCacheKey(book.id, "derivatives")) : "";
+    const cachedW = localStorage.getItem(getBookCsvCacheKey(book.id, "words"));
     if (cachedE) buildExamplesMap(parseCsvRows(cachedE));
     if (cachedD) buildDerivativesMap(parseCsvRows(cachedD));
     if (cachedW) {
@@ -583,6 +736,7 @@ function loadCachedVocabularySync() {
       if (parsed.length) wordsData = parsed;
     }
   } catch (_) {}
+  migrateLegacyLevelsToWordLevels();
   syncMaxRangeInputs();
 }
 
@@ -626,38 +780,95 @@ function normalizeWords(rows) {
   return list;
 }
 
-async function loadVocabularyData() {
+async function loadVocabularyData(skipCatalogFetch = false) {
+  if (!skipCatalogFetch) {
+    await fetchBooksCatalog();
+  }
+  const book = getCurrentBookMeta();
   try {
     const [wRes, eRes, dRes] = await Promise.all([
-      fetch("./data/words.csv"),
-      fetch("./data/examples.csv").catch(() => null),
-      fetch("./data/derivatives.csv").catch(() => null)
+      fetch(book.wordsCsv || "./data/words.csv"),
+      book.examplesCsv ? fetch(book.examplesCsv).catch(() => null) : Promise.resolve(null),
+      book.derivativesCsv ? fetch(book.derivativesCsv).catch(() => null) : Promise.resolve(null)
     ]);
     if (!wRes || !wRes.ok) throw new Error("words.csv fetch failed");
     const wText = await wRes.text();
 
+    examplesMap.clear();
     if (eRes && eRes.ok) {
       const eText = await eRes.text();
-      try { localStorage.setItem(STORAGE_KEYS.CACHE_EXAMPLES, eText); } catch (_) {}
+      try { localStorage.setItem(getBookCsvCacheKey(book.id, "examples"), eText); } catch (_) {}
       buildExamplesMap(parseCsvRows(eText));
     }
 
+    derivativesMap.clear();
     if (dRes && dRes.ok) {
       const dText = await dRes.text();
-      try { localStorage.setItem(STORAGE_KEYS.CACHE_DERIVATIVES, dText); } catch (_) {}
+      try { localStorage.setItem(getBookCsvCacheKey(book.id, "derivatives"), dText); } catch (_) {}
       buildDerivativesMap(parseCsvRows(dText));
     }
 
     const parsedWords = normalizeWords(parseCsvRows(wText));
     if (!parsedWords.length) throw new Error("words.csv parsed 0 words");
     wordsData = parsedWords;
-    try { localStorage.setItem(STORAGE_KEYS.CACHE_WORDS, wText); } catch (_) {}
+    try { localStorage.setItem(getBookCsvCacheKey(book.id, "words"), wText); } catch (_) {}
   } catch (err) {
     console.warn("Using cached CSV fallback:", err);
     loadCachedVocabularySync();
   }
 
+  migrateLegacyLevelsToWordLevels();
   syncMaxRangeInputs();
+  syncBookFeatureVisibility();
+}
+
+async function switchBook(nextBookId) {
+  const target = booksCatalog.find((b) => b.id === nextBookId);
+  if (!target || target.id === currentBookId) return;
+
+  // 現在の単語帳の目標範囲を保存
+  if (!prefs.bookGoals || typeof prefs.bookGoals !== "object") prefs.bookGoals = {};
+  prefs.bookGoals[currentBookId] = { min: prefs.goalMin || 1, max: prefs.goalMax || 100 };
+
+  currentBookId = target.id;
+  prefs.bookId = currentBookId;
+
+  // 切り替え先のキャッシュがあれば即座に反映（0ms体感）
+  wordsData = [];
+  wordsByNo.clear();
+  examplesMap.clear();
+  derivativesMap.clear();
+  loadCachedVocabularySync();
+
+  const applySavedGoalForCurrentBook = () => {
+    const maxNo = wordsData.length ? wordsData[wordsData.length - 1].no : 100;
+    const saved = prefs.bookGoals?.[currentBookId];
+    prefs.goalMin = saved?.min ? Math.max(1, Math.min(maxNo, Number(saved.min))) : 1;
+    prefs.goalMax = saved?.max ? Math.max(prefs.goalMin, Math.min(maxNo, Number(saved.max))) : Math.min(100, maxNo);
+    vocabMin = prefs.goalMin;
+    vocabMax = prefs.goalMax;
+    ["#studyMin", "#studyMax", "#battleMin", "#battleMax"].forEach((sel) => {
+      const el = $(sel);
+      if (el) delete el.dataset.touched;
+    });
+    if ($("#studyMin")) $("#studyMin").value = String(prefs.goalMin);
+    if ($("#studyMax")) $("#studyMax").value = String(prefs.goalMax);
+    if ($("#battleMin")) $("#battleMin").value = String(prefs.goalMin);
+    if ($("#battleMax")) $("#battleMax").value = String(prefs.goalMax);
+    saveLocalPrefs();
+  };
+
+  if (wordsData.length) {
+    applySavedGoalForCurrentBook();
+    syncBookFeatureVisibility();
+    renderAll();
+  }
+
+  await loadVocabularyData(true);
+  applySavedGoalForCurrentBook();
+  syncBookFeatureVisibility();
+  renderAll();
+  showToast(`「${target.title}」に切り替えました`);
 }
 
 function formatExampleHighlightedHtml(rawEn) {
@@ -893,6 +1104,18 @@ function extractNormalizedLevelsMap(remote) {
   return out;
 }
 
+function extractNormalizedWordLevelsMap(remote) {
+  const out = {};
+  if (remote?.wordLevels && typeof remote.wordLevels === "object") {
+    for (const [k, v] of Object.entries(remote.wordLevels)) {
+      const n = Number(v);
+      const nk = normalizeWordKey(k);
+      if (nk && !Number.isNaN(n)) out[nk] = Math.max(0, Math.min(3, n));
+    }
+  }
+  return out;
+}
+
 function extractNormalizedDerivLevelsMap(remote) {
   const out = {};
   if (remote?.derivLevels && typeof remote.derivLevels === "object") {
@@ -919,6 +1142,7 @@ function applyRemoteSnapshotToState(remote, uid, isInitialLogin = false) {
   const sameOwner = !state.ownerUid || state.ownerUid === uid;
   const baseLocal = sameOwner ? state : structuredClone(DEFAULT_STATE);
   const remoteCombinedLevels = extractNormalizedLevelsMap(remote);
+  const remoteWordLevels = extractNormalizedWordLevelsMap(remote);
   const remoteDerivLevels = extractNormalizedDerivLevelsMap(remote);
   const remoteExampleLevels = extractNormalizedExampleLevelsMap(remote);
   const localUpdated = Number(baseLocal.updatedAt || 0);
@@ -932,6 +1156,14 @@ function applyRemoteSnapshotToState(remote, uid, isInitialLogin = false) {
   const mergedStreaks = preferLocalOnConflict
     ? { ...(remote.streaks || {}), ...(baseLocal.streaks || {}) }
     : { ...(baseLocal.streaks || {}), ...(remote.streaks || {}) };
+
+  const mergedWordLevels = preferLocalOnConflict
+    ? { ...remoteWordLevels, ...(baseLocal.wordLevels || {}) }
+    : { ...(baseLocal.wordLevels || {}), ...remoteWordLevels };
+
+  const mergedWordStreaks = preferLocalOnConflict
+    ? { ...(remote.wordStreaks || {}), ...(baseLocal.wordStreaks || {}) }
+    : { ...(baseLocal.wordStreaks || {}), ...(remote.wordStreaks || {}) };
 
   const mergedDerivLevels = preferLocalOnConflict
     ? { ...remoteDerivLevels, ...(baseLocal.derivLevels || {}) }
@@ -968,6 +1200,8 @@ function applyRemoteSnapshotToState(remote, uid, isInitialLogin = false) {
     friendId: ensureFriendId(remote.friendId || remote.friendCode || baseLocal.friendId),
     levels: mergedLevels,
     streaks: mergedStreaks,
+    wordLevels: mergedWordLevels,
+    wordStreaks: mergedWordStreaks,
     derivLevels: mergedDerivLevels,
     derivStreaks: mergedDerivStreaks,
     exampleLevels: mergedExampleLevels,
@@ -997,6 +1231,7 @@ function applyRemoteSnapshotToState(remote, uid, isInitialLogin = false) {
   }
 
   normalizeDailyState();
+  migrateLegacyLevelsToWordLevels();
   saveLocalState(false);
 }
 
@@ -1021,6 +1256,8 @@ async function pushCloudStateNow() {
       levels: state.levels || {},
       ratings: state.levels || {},
       streaks: state.streaks || {},
+      wordLevels: state.wordLevels || {},
+      wordStreaks: state.wordStreaks || {},
       derivLevels: state.derivLevels || {},
       derivStreaks: state.derivStreaks || {},
       exampleLevels: state.exampleLevels || {},
@@ -1065,10 +1302,13 @@ async function syncBidirectionalNow() {
     if (snap.exists()) {
       const remote = snap.data();
       const remoteCombinedLevels = extractNormalizedLevelsMap(remote);
+      const remoteWordLevels = extractNormalizedWordLevelsMap(remote);
       const remoteDerivLevels = extractNormalizedDerivLevelsMap(remote);
       const remoteExampleLevels = extractNormalizedExampleLevelsMap(remote);
       const mergedLevels = { ...remoteCombinedLevels, ...(state.levels || {}) };
       const mergedStreaks = { ...(remote.streaks || {}), ...(state.streaks || {}) };
+      const mergedWordLevels = { ...remoteWordLevels, ...(state.wordLevels || {}) };
+      const mergedWordStreaks = { ...(remote.wordStreaks || {}), ...(state.wordStreaks || {}) };
       const mergedDerivLevels = { ...remoteDerivLevels, ...(state.derivLevels || {}) };
       const mergedDerivStreaks = { ...(remote.derivStreaks || {}), ...(state.derivStreaks || {}) };
       const mergedExampleLevels = { ...remoteExampleLevels, ...(state.exampleLevels || {}) };
@@ -1079,11 +1319,14 @@ async function syncBidirectionalNow() {
       });
       state.levels = mergedLevels;
       state.streaks = mergedStreaks;
+      state.wordLevels = mergedWordLevels;
+      state.wordStreaks = mergedWordStreaks;
       state.derivLevels = mergedDerivLevels;
       state.derivStreaks = mergedDerivStreaks;
       state.exampleLevels = mergedExampleLevels;
       state.exampleStreaks = mergedExampleStreaks;
       state.studyLog = mergedLog;
+      migrateLegacyLevelsToWordLevels();
       if (!state.nickname && remote.nickname) state.nickname = remote.nickname;
       if (remote.friendId) state.friendId = ensureFriendId(remote.friendId);
     }
@@ -1308,11 +1551,98 @@ function switchTab(tabName) {
 /* =========================================================
    ドーナツチャート＆統計描画（ホーム・進捗・フレンド詳細共通）
    ========================================================= */
+function getCurrentBookParts() {
+  const book = getCurrentBookMeta();
+  if (Array.isArray(book?.parts) && book.parts.length > 0) return book.parts;
+  const maxNo = wordsData.length ? wordsData[wordsData.length - 1].no : 0;
+  if (!maxNo) return [];
+  const step = maxNo <= 500 ? 100 : 200;
+  const parts = [];
+  for (let start = 1; start <= maxNo; start += step) {
+    const end = Math.min(maxNo, start + step - 1);
+    parts.push({ label: `No.${start}〜${end}`, start, end });
+  }
+  return parts;
+}
+
+function renderBookSwitcher() {
+  const sel = $("#homeBookSelect");
+  const countEl = $("#homeBookWordCount");
+  if (sel) {
+    const prevVal = sel.value;
+    sel.innerHTML = booksCatalog
+      .map((b) => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.title)}</option>`)
+      .join("");
+    sel.value = currentBookId;
+    if (!sel.value && booksCatalog[0]) sel.value = booksCatalog[0].id;
+  }
+  if (countEl) {
+    countEl.textContent = `全 ${wordsData.length.toLocaleString()} 語`;
+  }
+}
+
+function syncBookFeatureVisibility() {
+  const hasDerivs = derivativesMap.size > 0;
+  const hasExamples = examplesMap.size > 0;
+
+  // 単語帳の絞り込みチップ
+  $$("#vocabTypeChips [data-vtype]").forEach((btn) => {
+    const t = btn.dataset.vtype;
+    if (t === "example") {
+      btn.classList.toggle("hidden", !hasExamples);
+    } else if (t !== "main") {
+      btn.classList.toggle("hidden", !hasDerivs);
+    }
+  });
+  $("#vocabTypeChips")?.classList.toggle("hidden", !hasDerivs && !hasExamples);
+
+  if (
+    (vocabContentType === "example" && !hasExamples) ||
+    (vocabContentType !== "main" && vocabContentType !== "example" && !hasDerivs)
+  ) {
+    vocabContentType = "main";
+    $$("#vocabTypeChips [data-vtype]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.vtype === "main");
+    });
+  }
+
+  // 学習・対戦の出題形式セレクト
+  const toggleSelectOption = (selectSel, val, show, fallbackVal) => {
+    const sel = $(selectSel);
+    if (!sel) return;
+    const opt = sel.querySelector(`option[value="${val}"]`);
+    if (opt) {
+      opt.hidden = !show;
+      opt.disabled = !show;
+    }
+    if (!show && sel.value === val) {
+      sel.value = fallbackVal;
+    }
+  };
+
+  toggleSelectOption("#fcFormatSelect", "example", hasExamples, "en-ja");
+  toggleSelectOption("#fcFormatSelect", "deriv-en-ja", hasDerivs, "en-ja");
+  toggleSelectOption("#fcFormatSelect", "deriv-ja-en", hasDerivs, "en-ja");
+
+  toggleSelectOption("#quizFormatSelect", "example-type", hasExamples, "ja-en-type");
+  toggleSelectOption("#quizFormatSelect", "derivative-type", hasDerivs, "ja-en-type");
+
+  toggleSelectOption("#paperFormatSelect", "example", hasExamples, "en-ja");
+  toggleSelectOption("#paperFormatSelect", "derivative", hasDerivs, "en-ja");
+
+  toggleSelectOption("#battleFormat", "example", hasExamples, "ja-en");
+  toggleSelectOption("#battleFormat", "derivative", hasDerivs, "ja-en");
+
+  // 記録画面の派生語・例文カード
+  $("#progDerivCard")?.classList.toggle("hidden", !hasDerivs);
+  $("#progExampleCard")?.classList.toggle("hidden", !hasExamples);
+}
+
 function computeStats(list = wordsData) {
   const total = list.length;
   let lv0 = 0, lv1 = 0, lv2 = 0, lv3 = 0;
   list.forEach((w) => {
-    const lv = Number(state.levels?.[w.no] || 0);
+    const lv = getWordLevel(w.no, w);
     if (lv === 3) lv3++;
     else if (lv === 2) lv2++;
     else if (lv === 1) lv1++;
@@ -1358,16 +1688,19 @@ function renderDonutAndLegend(svgSel, pctSel, legendSel, stats) {
   }
 }
 
-function renderUnitBarsInto(containerSel, levelsMap = state.levels) {
+function renderUnitBarsInto(containerSel, levelsMap = null) {
   const container = $(containerSel);
   if (!container) return;
 
-  container.innerHTML = PART_RANGES.map((part) => {
+  const isOwnProgress = !levelsMap || levelsMap === state.levels;
+  const parts = isOwnProgress ? getCurrentBookParts() : PART_RANGES;
+
+  container.innerHTML = parts.map((part) => {
     const sub = wordsData.filter((w) => w.no >= part.start && w.no <= part.end);
     if (!sub.length) return "";
     let lv0 = 0, lv1 = 0, lv2 = 0, lv3 = 0;
     sub.forEach((w) => {
-      const lv = Number(levelsMap?.[w.no] || 0);
+      const lv = isOwnProgress ? getWordLevel(w.no, w) : Number(levelsMap?.[w.no] || 0);
       if (lv === 3) lv3++;
       else if (lv === 2) lv2++;
       else if (lv === 1) lv1++;
@@ -1398,6 +1731,7 @@ function renderUnitBarsInto(containerSel, levelsMap = state.levels) {
 
 function renderHomeView() {
   normalizeDailyState();
+  renderBookSwitcher();
   const gMin = Math.min(prefs.goalMin || 1, prefs.goalMax || 100);
   const gMax = Math.max(prefs.goalMin || 1, prefs.goalMax || 100);
   const goalWords = wordsData.filter((w) => w.no >= gMin && w.no <= gMax);
@@ -1594,7 +1928,7 @@ function getFilteredVocab(ignoreRange = false) {
   return wordsData.filter((w) => {
     if (!ignoreRange && (w.no < s || w.no > e)) return false;
     if (vocabSelectedLevels.size === 0) return true;
-    const lv = String(Number(state.levels?.[w.no] || 0));
+    const lv = String(getWordLevel(w.no, w));
     return vocabSelectedLevels.has(lv);
   });
 }
@@ -1912,7 +2246,7 @@ function renderVocabList(display = buildVocabDisplayData()) {
     }).join("");
   } else {
     container.innerHTML = items.map((w) => {
-      const lv = Number(state.levels?.[w.no] || 0);
+      const lv = getWordLevel(w.no, w);
       const exList = examplesMap.get(w.no) || [];
       const derivList = derivativesMap.get(w.no) || [];
       const isOpen = openKeys.has(String(w.no)) ? " open" : "";
@@ -2021,7 +2355,7 @@ function renderVocabList(display = buildVocabDisplayData()) {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       const no = Number(btn.dataset.cycleNo);
-      const cur = Number(state.levels?.[no] || 0);
+      const cur = getWordLevel(no);
       const next = (cur + 1) % 4;
       setWordLevel(no, next);
       renderVocabView();
@@ -2202,7 +2536,7 @@ function renderListenStep(triggerAudio = true) {
     ? getDerivLevel(item._derivKey)
     : item._exKey
       ? getExampleLevel(item._exKey)
-      : Number(state.levels?.[item.no] || 0);
+      : getWordLevel(item.no, item);
   const exList = (item._derivKey || item._exKey) ? [] : (examplesMap.get(item.no) || []);
   const ex = exList[0] || null;
 
@@ -2447,7 +2781,7 @@ function buildStudyCandidates() {
   let list = wordsData.filter((w) => {
     if (w.no < s || w.no > e) return false;
     if (studySelectedLevels.size > 0) {
-      const lv = String(Number(state.levels?.[w.no] || 0));
+      const lv = String(getWordLevel(w.no, w));
       if (!studySelectedLevels.has(lv)) return false;
     }
     return true;
@@ -2624,7 +2958,7 @@ function renderFlashcard(allowAutoSpeak = false) {
     ? getDerivLevel(item._derivKey || d.dKey)
     : (fcFormat === "example" && (item._exKey || ex?.exKey))
       ? getExampleLevel(item._exKey || ex.exKey)
-      : Number(state.levels?.[item.no] || 0);
+      : getWordLevel(item.no, item);
   const allDerivs = derivativesMap.get(item.no) || [];
 
   const counterEl = $("#fcCounter");
@@ -2787,24 +3121,33 @@ function advanceFlashcardNext() {
   }
 }
 
-/* ---------- 確認テスト＆連続正解昇格ロジック（未学習の初回分類＆派生語・例文独立管理対応） ---------- */
+/* ---------- 確認テスト＆連続正解昇格ロジック（未学習の初回分類＆派生語・例文・全単語帳共通管理対応） ---------- */
 function applyQuizResultToMastery(no, isCorrect, derivKey = "", exKey = "") {
   const isDeriv = Boolean(derivKey);
   const isExample = !isDeriv && Boolean(exKey);
-  const key = isDeriv ? String(derivKey) : isExample ? String(exKey) : String(no);
+  const w = (!isDeriv && !isExample) ? wordsByNo.get(Number(no)) : null;
+  const wKey = w ? normalizeWordKey(w.word) : "";
+  const key = isDeriv ? String(derivKey) : isExample ? String(exKey) : (wKey || String(no));
   if (!state.levels) state.levels = {};
   if (!state.streaks) state.streaks = {};
+  if (!state.wordLevels) state.wordLevels = {};
+  if (!state.wordStreaks) state.wordStreaks = {};
   if (!state.derivLevels) state.derivLevels = {};
   if (!state.derivStreaks) state.derivStreaks = {};
   if (!state.exampleLevels) state.exampleLevels = {};
   if (!state.exampleStreaks) state.exampleStreaks = {};
 
-  const levelsMap = isDeriv ? state.derivLevels : isExample ? state.exampleLevels : state.levels;
-  const streaksMap = isDeriv ? state.derivStreaks : isExample ? state.exampleStreaks : state.streaks;
-
-  const prevLv = Number(levelsMap[key] || 0);
+  const prevLv = isDeriv
+    ? getDerivLevel(derivKey)
+    : isExample
+      ? getExampleLevel(exKey)
+      : getWordLevel(no, w);
   let nextLv = prevLv;
-  let streak = Number(streaksMap[key] || 0);
+  let streak = isDeriv
+    ? Number(state.derivStreaks[key] || 0)
+    : isExample
+      ? Number(state.exampleStreaks[key] || 0)
+      : Number((wKey && state.wordStreaks[wKey] !== undefined ? state.wordStreaks[wKey] : state.streaks[String(no)]) || 0);
   let promoted = false;
   let demoted = false;
   let initialClassified = false;
@@ -2832,12 +3175,15 @@ function applyQuizResultToMastery(no, isCorrect, derivKey = "", exKey = "") {
     if (nextLv !== prevLv) demoted = true;
   }
 
-  streaksMap[key] = streak;
   if (isDeriv) {
+    state.derivStreaks[key] = streak;
     setDerivLevel(derivKey, nextLv);
   } else if (isExample) {
+    state.exampleStreaks[key] = streak;
     setExampleLevel(exKey, nextLv);
   } else {
+    if (wKey) state.wordStreaks[wKey] = streak;
+    if (currentBookId === "leap") state.streaks[String(no)] = streak;
     setWordLevel(no, nextLv);
   }
   return { isCorrect, prevLv, nextLv, streak, promoted, demoted, initialClassified, isDeriv, isExample };
@@ -5093,11 +5439,18 @@ function bindEvents() {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
-  // ホーム画面の目標範囲変更・クイックアクション・記録画面のカレンダー操作
+  // ホーム画面の単語帳切替・目標範囲変更・クイックアクション・記録画面のカレンダー操作
+  $("#homeBookSelect")?.addEventListener("change", (e) => {
+    const nextId = e.target.value;
+    if (nextId) switchBook(nextId);
+  });
+
   const onHomeGoalChange = () => {
     const maxAllowed = wordsData.length || 2300;
     prefs.goalMin = Math.max(1, Math.min(maxAllowed, Number($("#homeGoalMin")?.value || 1)));
     prefs.goalMax = Math.max(1, Math.min(maxAllowed, Number($("#homeGoalMax")?.value || 100)));
+    if (!prefs.bookGoals || typeof prefs.bookGoals !== "object") prefs.bookGoals = {};
+    prefs.bookGoals[currentBookId] = { min: prefs.goalMin, max: prefs.goalMax };
     vocabMin = prefs.goalMin;
     vocabMax = prefs.goalMax;
     const sMin = $("#studyMin");
@@ -5771,6 +6124,7 @@ function initApp() {
   }
 
   bindEvents();
+  syncBookFeatureVisibility();
   updateAuthGateOnlineState();
   renderAll();
 

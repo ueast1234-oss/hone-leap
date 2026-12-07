@@ -1,0 +1,16 @@
+[
+  {
+    "id": "leap",
+    "title": "英単語LEAP",
+    "wordsCsv": "./data/words.csv",
+    "examplesCsv": "./data/examples.csv",
+    "derivativesCsv": "./data/derivatives.csv",
+    "parts": [
+      { "label": "Part 1 (1〜400)", "start": 1, "end": 400 },
+      { "label": "Part 2 (401〜1000)", "start": 401, "end": 1000 },
+      { "label": "Part 3 (1001〜1400)", "start": 1001, "end": 1400 },
+      { "label": "Part 4 (1401〜2000)", "start": 1401, "end": 2000 },
+      { "label": "＋α (2001〜2300)", "start": 2001, "end": 2300 }
+    ]
+  }
+]

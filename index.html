@@ -251,6 +251,14 @@
     <!-- ==================== 1. ホーム画面 ==================== -->
     <section id="view-home" class="view active">
       <div class="glass-card hero-card">
+        <div id="homeBookBar" class="home-book-bar">
+          <div class="home-book-select-wrap">
+            <span class="filter-label">単語帳</span>
+            <select id="homeBookSelect" class="select-input home-book-select" aria-label="単語帳を選択"></select>
+          </div>
+          <span id="homeBookWordCount" class="range-pill">全 0 語</span>
+        </div>
+
         <div class="hero-head">
           <div>
             <span id="homeUserGreeting" class="sub-label">今日の学習</span>
@@ -1132,7 +1140,7 @@
         </div>
       </div>
 
-      <div class="glass-card hero-card">
+      <div id="progDerivCard" class="glass-card hero-card">
         <div class="hero-head">
           <h2 class="section-heading" style="margin:0;">派生語・関連語の定着度</h2>
           <span id="progDerivTotalCount" class="range-pill">全 0 件</span>
@@ -1148,7 +1156,7 @@
         <div id="progDerivLegend" class="legend-row"></div>
       </div>
 
-      <div class="glass-card hero-card">
+      <div id="progExampleCard" class="glass-card hero-card">
         <div class="hero-head">
           <h2 class="section-heading" style="margin:0;">例文の定着度</h2>
           <span id="progExampleTotalCount" class="range-pill">全 0 文</span>

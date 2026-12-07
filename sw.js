@@ -2,7 +2,7 @@
 // HONE - Service Worker (GitHub Pages Subpath & Redirect-Safe)
 // =========================================================
 
-const CACHE_NAME = 'hone-cache-v60';
+const CACHE_NAME = 'hone-cache-v61';
 
 const ASSETS_TO_CACHE = [
   './index.html',
@@ -10,6 +10,7 @@ const ASSETS_TO_CACHE = [
   './app.js',
   './firebase-config.js',
   './manifest.json',
+  './data/books.json',
   './data/words.csv',
   './data/examples.csv',
   './data/derivatives.csv',
