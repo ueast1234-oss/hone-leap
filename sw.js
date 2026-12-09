@@ -2,7 +2,7 @@
 // HONE - Service Worker (GitHub Pages Subpath & Redirect-Safe)
 // =========================================================
 
-const CACHE_NAME = 'hone-cache-v64';
+const CACHE_NAME = 'hone-cache-v65';
 
 const ASSETS_TO_CACHE = [
   './index.html',
