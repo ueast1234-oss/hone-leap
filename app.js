@@ -43,7 +43,8 @@ const STORAGE_KEYS = {
   CACHE_BOOKS: "hone_books_catalog_v1",
   CACHE_BOOK_PREFIX: "hone_book_csv_v1_",
   GUEST_MODE: "hone_guest_mode_v1",
-  DISMISS_RECOVERY: "hone_dismiss_recovery_v1"
+  DISMISS_RECOVERY: "hone_dismiss_recovery_v1",
+  ONBOARDING_SEEN: "hone_onboarding_seen_v1"
 };
 
 const DEFAULT_BOOKS_CATALOG = [
@@ -5214,6 +5215,57 @@ function updateAuthGateOnlineState() {
    イベントリスナー登録
    ========================================================= */
 function bindEvents() {
+  // 初回アプリ紹介スライドの制御（全7枚）
+  let obIndex = 0;
+  let obIsFirstLaunch = true;
+  const OB_TOTAL = 7;
+
+  function renderOnboardingSlide() {
+    const track = $("#onboardingTrack");
+    if (track) track.style.transform = `translateX(-${obIndex * 100}%)`;
+    if ($("#onboardingStepLabel")) $("#onboardingStepLabel").textContent = `${obIndex + 1} / ${OB_TOTAL}`;
+    $$("#onboardingDots .ob-dot").forEach((dot, idx) => {
+      dot.classList.toggle("active", idx === obIndex);
+    });
+    const prevBtn = $("#btnObPrev");
+    const nextBtn = $("#btnObNext");
+    const navRow = $("#onboardingNavRow");
+    const skipBtn = $("#btnOnboardingSkip");
+    const isLast = obIndex === OB_TOTAL - 1;
+
+    if (prevBtn) prevBtn.disabled = obIndex === 0;
+    if (nextBtn) nextBtn.textContent = isLast ? "完了" : "次へ";
+    if (navRow) navRow.classList.toggle("hidden", isLast);
+    if (skipBtn) skipBtn.textContent = obIsFirstLaunch ? "スキップ" : "閉じる";
+
+    $("#obFirstLaunchActions")?.classList.toggle("hidden", !obIsFirstLaunch);
+    $("#obReviewActions")?.classList.toggle("hidden", obIsFirstLaunch);
+  }
+
+  function openOnboarding(isFirstLaunch = false) {
+    obIsFirstLaunch = Boolean(isFirstLaunch);
+    obIndex = 0;
+    renderOnboardingSlide();
+    $("#onboardingOverlay")?.classList.remove("hidden");
+  }
+
+  function finishOnboarding(nextAction = "close") {
+    try { localStorage.setItem(STORAGE_KEYS.ONBOARDING_SEEN, "1"); } catch (_) {}
+    $("#onboardingOverlay")?.classList.add("hidden");
+
+    if (nextAction === "login") {
+      updateAuthGateOnlineState();
+      if ($("#authGateError")) $("#authGateError").textContent = "";
+      $("#authGate")?.classList.remove("hidden");
+    } else if (nextAction === "guest") {
+      try { localStorage.setItem(STORAGE_KEYS.GUEST_MODE, "1"); } catch (_) {}
+      saveLocalState(false);
+      $("#authGate")?.classList.add("hidden");
+      renderAll();
+      showToast("オフライン・ゲストモードで開始しました");
+    }
+  }
+
   // スプラッシュ開始（スピナー演出完了後にボタンまたは画面タップで即座に遷移）
   const handleSplashEnter = () => {
     if (!splashReadyToEnter) return;
@@ -5222,9 +5274,14 @@ function bindEvents() {
     splash.classList.add("fade-out");
     setTimeout(() => splash.classList.add("hidden"), 240);
 
+    const seenOnboarding = localStorage.getItem(STORAGE_KEYS.ONBOARDING_SEEN) === "1";
     if (!currentUser && !hasReturningLocalSession()) {
-      updateAuthGateOnlineState();
-      $("#authGate")?.classList.remove("hidden");
+      if (!seenOnboarding) {
+        openOnboarding(true);
+      } else {
+        updateAuthGateOnlineState();
+        $("#authGate")?.classList.remove("hidden");
+      }
     } else {
       $("#authGate")?.classList.add("hidden");
     }
@@ -5234,6 +5291,59 @@ function bindEvents() {
     handleSplashEnter();
   });
   $("#splashScreen")?.addEventListener("click", handleSplashEnter);
+
+  // 初回紹介スライドのイベント登録
+  $("#btnOnboardingSkip")?.addEventListener("click", () => {
+    finishOnboarding(obIsFirstLaunch ? "login" : "close");
+  });
+  $("#btnObPrev")?.addEventListener("click", () => {
+    if (obIndex > 0) {
+      obIndex--;
+      renderOnboardingSlide();
+    }
+  });
+  $("#btnObNext")?.addEventListener("click", () => {
+    if (obIndex + 1 < OB_TOTAL) {
+      obIndex++;
+      renderOnboardingSlide();
+    }
+  });
+  $$("#onboardingDots .ob-dot").forEach((dot) => {
+    dot.addEventListener("click", () => {
+      obIndex = Math.max(0, Math.min(OB_TOTAL - 1, Number(dot.dataset.obIdx || 0)));
+      renderOnboardingSlide();
+    });
+  });
+  $("#btnObGoLogin")?.addEventListener("click", () => finishOnboarding("login"));
+  $("#btnObStartGuest")?.addEventListener("click", () => finishOnboarding("guest"));
+  $("#btnObCloseReview")?.addEventListener("click", () => finishOnboarding("close"));
+  $("#btnOpenOnboarding")?.addEventListener("click", () => openOnboarding(false));
+
+  // 初回紹介スライドの左右スワイプ操作
+  let obTouchStartX = 0;
+  let obTouchStartY = 0;
+  const obViewport = $("#onboardingViewport");
+  obViewport?.addEventListener("touchstart", (e) => {
+    const t = e.changedTouches?.[0];
+    if (!t) return;
+    obTouchStartX = t.clientX;
+    obTouchStartY = t.clientY;
+  }, { passive: true });
+  obViewport?.addEventListener("touchend", (e) => {
+    const t = e.changedTouches?.[0];
+    if (!t) return;
+    const dx = t.clientX - obTouchStartX;
+    const dy = t.clientY - obTouchStartY;
+    if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      if (dx < 0 && obIndex + 1 < OB_TOTAL) {
+        obIndex++;
+        renderOnboardingSlide();
+      } else if (dx > 0 && obIndex > 0) {
+        obIndex--;
+        renderOnboardingSlide();
+      }
+    }
+  });
 
   // 認証ゲート（オフライン／ゲスト開始ボタン）
   $("#btnGateGuest")?.addEventListener("click", () => {
