@@ -89,6 +89,7 @@ const VIEW_TITLES = {
 const DEFAULT_PREFS = {
   bookId: "leap",
   bookGoals: {}, // { [bookId]: { min, max } }
+  homeChartMode: "all", // "all" | "main" | "deriv" | "example"
   goalMin: 1,
   goalMax: 100,
   voiceAccent: "en-US",
@@ -1644,6 +1645,14 @@ function syncBookFeatureVisibility() {
   // 記録画面の派生語・例文カード
   $("#progDerivCard")?.classList.toggle("hidden", !hasDerivs);
   $("#progExampleCard")?.classList.toggle("hidden", !hasExamples);
+
+  // ホーム画面のグラフ切替タブ（見出し語のみの単語帳では自動で非表示）
+  $("#homeChartTabs")?.classList.toggle("hidden", !hasDerivs && !hasExamples);
+  $$("#homeChartTabs [data-home-chart]").forEach((btn) => {
+    const mode = btn.dataset.homeChart;
+    if (mode === "deriv") btn.classList.toggle("hidden", !hasDerivs);
+    else if (mode === "example") btn.classList.toggle("hidden", !hasExamples);
+  });
 }
 
 function computeStats(list = wordsData) {
@@ -1737,13 +1746,61 @@ function renderUnitBarsInto(containerSel, levelsMap = null) {
   }).join("");
 }
 
+function computeHomeGoalStats(goalWords, mode = "all") {
+  let total = 0, lv0 = 0, lv1 = 0, lv2 = 0, lv3 = 0;
+  const tally = (lv) => {
+    total++;
+    if (lv === 3) lv3++;
+    else if (lv === 2) lv2++;
+    else if (lv === 1) lv1++;
+    else lv0++;
+  };
+
+  const includeMain = mode === "all" || mode === "main";
+  const includeDeriv = mode === "all" || mode === "deriv";
+  const includeExample = mode === "all" || mode === "example";
+
+  goalWords.forEach((w) => {
+    if (includeMain) {
+      tally(getWordLevel(w.no, w));
+    }
+    if (includeDeriv) {
+      (derivativesMap.get(w.no) || []).forEach((d) => {
+        tally(getDerivLevel(d.dKey));
+      });
+    }
+    if (includeExample) {
+      (examplesMap.get(w.no) || []).forEach((ex) => {
+        tally(getExampleLevel(ex.exKey));
+      });
+    }
+  });
+
+  const pct = total > 0 ? Math.round((lv3 / total) * 100) : 0;
+  return { total, lv0, lv1, lv2, lv3, pct };
+}
+
 function renderHomeView() {
   normalizeDailyState();
   renderBookSwitcher();
   const gMin = Math.min(prefs.goalMin || 1, prefs.goalMax || 100);
   const gMax = Math.max(prefs.goalMin || 1, prefs.goalMax || 100);
   const goalWords = wordsData.filter((w) => w.no >= gMin && w.no <= gMax);
-  const stats = computeStats(goalWords);
+
+  const hasDerivs = derivativesMap.size > 0;
+  const hasExamples = examplesMap.size > 0;
+  let chartMode = prefs.homeChartMode || "all";
+  if (!hasDerivs && !hasExamples) chartMode = "main";
+  else if (chartMode === "deriv" && !hasDerivs) chartMode = "all";
+  else if (chartMode === "example" && !hasExamples) chartMode = "all";
+
+  $$("#homeChartTabs [data-home-chart]").forEach((btn) => {
+    const isActive = btn.dataset.homeChart === chartMode;
+    btn.classList.toggle("active", isActive);
+    btn.setAttribute("aria-selected", isActive ? "true" : "false");
+  });
+
+  const stats = computeHomeGoalStats(goalWords, chartMode);
 
   const greetingEl = $("#homeUserGreeting");
   if (greetingEl) {
@@ -5556,10 +5613,19 @@ function bindEvents() {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
-  // ホーム画面の単語帳切替・目標範囲変更・クイックアクション・記録画面のカレンダー操作
+  // ホーム画面の単語帳切替・グラフ対象切替・目標範囲変更・クイックアクション・記録画面のカレンダー操作
   $("#homeBookSelect")?.addEventListener("change", (e) => {
     const nextId = e.target.value;
     if (nextId) switchBook(nextId);
+  });
+
+  $$("#homeChartTabs [data-home-chart]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextMode = btn.dataset.homeChart || "all";
+      prefs.homeChartMode = nextMode;
+      saveLocalPrefs();
+      renderHomeView();
+    });
   });
 
   const onHomeGoalChange = () => {

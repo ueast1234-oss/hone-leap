@@ -601,6 +601,35 @@ html, body {
   font-weight: 700;
 }
 
+.home-chart-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--chip-bg);
+  border: 1px solid var(--glass-border);
+}
+.home-chart-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-sub);
+  border-radius: 999px;
+  padding: 6px 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  white-space: nowrap;
+}
+.home-chart-tab.active {
+  background: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+}
+
 .home-goal-bar {
   display: flex;
   align-items: center;
