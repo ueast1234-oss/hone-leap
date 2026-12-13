@@ -1513,6 +1513,10 @@ body.kbd-hidden .qwerty-board {
     font-size: 2rem;
     letter-spacing: 0.08em;
   }
+  .spell-nav-btn {
+    width: 48px;
+    font-size: 1rem;
+  }
   .spell-judge-badge { font-size: 1.22rem; }
   .spell-correct-word { font-size: 1.52rem; }
   .battle-scoreboard { gap: 10px; margin-bottom: 10px; }
@@ -1856,6 +1860,47 @@ body.study-locked .app-shell {
   text-align: center;
   line-height: 1.4;
   margin-bottom: 4px;
+}
+.spell-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.spell-input-row .spell-input-box {
+  flex: 1 1 auto;
+  min-width: 0;
+  cursor: text;
+}
+.spell-nav-btn {
+  flex: 0 0 auto;
+  width: 40px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  color: var(--text-main);
+  font-size: 0.9rem;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+  transition: opacity 0.15s ease, transform 0.1s ease, background 0.15s ease;
+}
+.spell-nav-btn:active:not(:disabled) {
+  transform: scale(0.94);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.spell-nav-btn:disabled {
+  opacity: 0.34;
+  cursor: default;
+}
+.spell-char {
+  display: inline-block;
+  padding: 2px 0.5px;
+  cursor: text;
 }
 .spell-input-box {
   min-height: 54px;

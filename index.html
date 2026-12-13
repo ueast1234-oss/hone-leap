@@ -904,9 +904,13 @@
             <div id="qSpellMeaning" class="spell-meaning">達成する</div>
             <div id="qSpellSubNote" class="spell-subnote hidden"></div>
 
-            <!-- 文字数がわからない1枠入力表示（先頭1文字のみ表示） -->
-            <div id="qSpellDisplayBox" class="spell-input-box" aria-live="polite">
-              <span id="qSpellFirstChar" class="spell-first-char">a</span><span id="qSpellTypedRest" class="spell-typed-rest"></span><span id="qSpellCursor" class="spell-cursor"></span>
+            <!-- 文字数がわからない1枠入力表示（先頭1文字のみ表示・カーソル途中移動対応） -->
+            <div class="spell-input-row">
+              <button type="button" id="qSpellCursorLeft" class="spell-nav-btn" aria-label="カーソルを左へ">◀</button>
+              <div id="qSpellDisplayBox" class="spell-input-box" aria-live="polite">
+                <span id="qSpellFirstChar" class="spell-first-char">a</span><span id="qSpellTypedRest" class="spell-typed-rest"></span>
+              </div>
+              <button type="button" id="qSpellCursorRight" class="spell-nav-btn" aria-label="カーソルを右へ">▶</button>
             </div>
 
             <!-- 判定後の結果表示 -->
@@ -1201,8 +1205,12 @@
               <div id="battlePrompt" class="spell-meaning">達成する</div>
               <div id="battleSubNote" class="spell-subnote hidden"></div>
 
-              <div id="battleSpellDisplayBox" class="spell-input-box" aria-live="polite">
-                <span id="battleSpellFirstChar" class="spell-first-char">a</span><span id="battleSpellTypedRest" class="spell-typed-rest"></span><span class="spell-cursor"></span>
+              <div class="spell-input-row">
+                <button type="button" id="battleSpellCursorLeft" class="spell-nav-btn" aria-label="カーソルを左へ">◀</button>
+                <div id="battleSpellDisplayBox" class="spell-input-box" aria-live="polite">
+                  <span id="battleSpellFirstChar" class="spell-first-char">a</span><span id="battleSpellTypedRest" class="spell-typed-rest"></span>
+                </div>
+                <button type="button" id="battleSpellCursorRight" class="spell-nav-btn" aria-label="カーソルを右へ">▶</button>
               </div>
 
               <div id="battleSpellFeedback" class="spell-feedback hidden">

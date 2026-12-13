@@ -219,9 +219,10 @@ let quizAnswers = {}; // { [key]: { correct: boolean, level: number } }
 let quizIsRetest = false;
 let singleJudged = false;
 
-// タイピング入力状態（文字数非表示・先頭1文字表示切替対応）
+// タイピング入力状態（文字数非表示・先頭1文字表示切替・途中カーソル修正対応）
 let spellFirstChar = "";
 let spellTypedRest = "";
+let spellCursorPos = 0;
 let spellAcceptedNormalized = []; // 小文字英字のみに正規化した許容正解リスト
 let spellDisplayAnswer = "";
 let spellAudioTargetWord = "";
@@ -258,6 +259,7 @@ let battleHostSeenOnce = false;
 let battleTimerId = null;
 let battleSpellFirstChar = "";
 let battleSpellTypedRest = "";
+let battleSpellCursorPos = 0;
 let battleSpellAccepted = [];
 let battleSpellDisplayAns = "";
 let battleSession = {
@@ -3519,6 +3521,7 @@ function renderSpellQuestion() {
   }
 
   spellTypedRest = "";
+  spellCursorPos = 0;
   spellJudged = false;
 
   $("#qSpellAudio")?.classList.add("hidden");
@@ -3529,35 +3532,132 @@ function renderSpellQuestion() {
   renderSpellInputBox(null);
 }
 
-function renderSpellInputBox(markResult = null) {
-  const box = $("#qSpellDisplayBox");
-  const firstEl = $("#qSpellFirstChar");
-  const restEl = $("#qSpellTypedRest");
-  if (firstEl) firstEl.textContent = spellFirstChar;
-  if (restEl) restEl.textContent = spellTypedRest;
+function renderEditableSpellBox({
+  box,
+  firstEl,
+  restEl,
+  leftBtn,
+  rightBtn,
+  firstChar,
+  typedRest,
+  cursorPos,
+  markResult,
+  isLocked,
+  onSetCursor
+}) {
+  const safePos = Math.max(0, Math.min(typedRest.length, Number(cursorPos) || 0));
+  if (firstEl) {
+    firstEl.textContent = firstChar;
+    firstEl.onclick = isLocked ? null : (e) => {
+      e.stopPropagation();
+      onSetCursor(0);
+    };
+  }
+  if (restEl) {
+    const parts = [];
+    for (let i = 0; i < typedRest.length; i++) {
+      if (!isLocked && i === safePos) {
+        parts.push('<span class="spell-cursor"></span>');
+      }
+      const ch = typedRest[i];
+      const disp = ch === " " ? "&nbsp;" : escapeHtml(ch);
+      parts.push(`<span class="spell-char" data-cidx="${i}">${disp}</span>`);
+    }
+    if (!isLocked && safePos === typedRest.length) {
+      parts.push('<span class="spell-cursor"></span>');
+    }
+    restEl.innerHTML = parts.join("");
+
+    if (!isLocked) {
+      restEl.querySelectorAll(".spell-char").forEach((span) => {
+        span.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const idx = Number(span.dataset.cidx || 0);
+          const rect = span.getBoundingClientRect();
+          const nextPos = e.clientX < rect.left + rect.width / 2 ? idx : idx + 1;
+          onSetCursor(nextPos);
+        });
+      });
+    }
+  }
   if (box) {
     box.classList.remove("is-correct", "is-wrong");
     if (markResult === true) box.classList.add("is-correct");
     else if (markResult === false) box.classList.add("is-wrong");
+    box.onclick = isLocked ? null : (e) => {
+      const chars = restEl ? Array.from(restEl.querySelectorAll(".spell-char")) : [];
+      if (!chars.length) {
+        onSetCursor(0);
+        return;
+      }
+      const firstRect = chars[0].getBoundingClientRect();
+      if (e.clientX <= firstRect.left) {
+        onSetCursor(0);
+      } else {
+        onSetCursor(typedRest.length);
+      }
+    };
   }
+  if (leftBtn) leftBtn.disabled = Boolean(isLocked || safePos <= 0);
+  if (rightBtn) rightBtn.disabled = Boolean(isLocked || safePos >= typedRest.length);
+}
+
+function renderSpellInputBox(markResult = null) {
+  spellCursorPos = Math.max(0, Math.min(spellTypedRest.length, spellCursorPos));
+  renderEditableSpellBox({
+    box: $("#qSpellDisplayBox"),
+    firstEl: $("#qSpellFirstChar"),
+    restEl: $("#qSpellTypedRest"),
+    leftBtn: $("#qSpellCursorLeft"),
+    rightBtn: $("#qSpellCursorRight"),
+    firstChar: spellFirstChar,
+    typedRest: spellTypedRest,
+    cursorPos: spellCursorPos,
+    markResult,
+    isLocked: spellJudged,
+    onSetCursor: (pos) => {
+      spellCursorPos = Math.max(0, Math.min(spellTypedRest.length, pos));
+      renderSpellInputBox(null);
+    }
+  });
+}
+
+function moveSpellCursor(delta) {
+  if (spellJudged) return;
+  const next = Math.max(0, Math.min(spellTypedRest.length, spellCursorPos + delta));
+  if (next === spellCursorPos) return;
+  spellCursorPos = next;
+  renderSpellInputBox(null);
 }
 
 function handleSpellKeyInput(ch) {
   if (spellJudged) return;
   if (spellTypedRest.length >= 32) return;
-  spellTypedRest += ch.toLowerCase();
+  const pos = Math.max(0, Math.min(spellTypedRest.length, spellCursorPos));
+  spellTypedRest = spellTypedRest.slice(0, pos) + ch.toLowerCase() + spellTypedRest.slice(pos);
+  spellCursorPos = pos + 1;
   renderSpellInputBox(null);
 }
 
 function handleSpellBackspace() {
-  if (spellJudged || !spellTypedRest.length) return;
-  spellTypedRest = spellTypedRest.slice(0, -1);
+  if (spellJudged || spellCursorPos <= 0 || !spellTypedRest.length) return;
+  const pos = Math.max(0, Math.min(spellTypedRest.length, spellCursorPos));
+  spellTypedRest = spellTypedRest.slice(0, pos - 1) + spellTypedRest.slice(pos);
+  spellCursorPos = pos - 1;
+  renderSpellInputBox(null);
+}
+
+function handleSpellDelete() {
+  if (spellJudged || spellCursorPos >= spellTypedRest.length) return;
+  const pos = Math.max(0, Math.min(spellTypedRest.length, spellCursorPos));
+  spellTypedRest = spellTypedRest.slice(0, pos) + spellTypedRest.slice(pos + 1);
   renderSpellInputBox(null);
 }
 
 function handleSpellClear() {
   if (spellJudged || !spellTypedRest.length) return;
   spellTypedRest = "";
+  spellCursorPos = 0;
   renderSpellInputBox(null);
 }
 
@@ -4649,16 +4749,23 @@ function renderBattleScoreboard() {
 }
 
 function renderBattleSpellBox(markResult = null) {
-  const box = $("#battleSpellDisplayBox");
-  const firstEl = $("#battleSpellFirstChar");
-  const restEl = $("#battleSpellTypedRest");
-  if (firstEl) firstEl.textContent = battleSpellFirstChar;
-  if (restEl) restEl.textContent = battleSpellTypedRest;
-  if (box) {
-    box.classList.remove("is-correct", "is-wrong");
-    if (markResult === true) box.classList.add("is-correct");
-    else if (markResult === false) box.classList.add("is-wrong");
-  }
+  battleSpellCursorPos = Math.max(0, Math.min(battleSpellTypedRest.length, battleSpellCursorPos));
+  renderEditableSpellBox({
+    box: $("#battleSpellDisplayBox"),
+    firstEl: $("#battleSpellFirstChar"),
+    restEl: $("#battleSpellTypedRest"),
+    leftBtn: $("#battleSpellCursorLeft"),
+    rightBtn: $("#battleSpellCursorRight"),
+    firstChar: battleSpellFirstChar,
+    typedRest: battleSpellTypedRest,
+    cursorPos: battleSpellCursorPos,
+    markResult,
+    isLocked: Boolean(battleSession.answeredCurrent),
+    onSetCursor: (pos) => {
+      battleSpellCursorPos = Math.max(0, Math.min(battleSpellTypedRest.length, pos));
+      renderBattleSpellBox(null);
+    }
+  });
 }
 
 function renderBattleQuestion() {
@@ -4675,6 +4782,7 @@ function renderBattleQuestion() {
   battleSpellAccepted = q.accepted || fallbackSpec?.accepted || [];
   battleSpellDisplayAns = q.answerWord || "";
   battleSpellTypedRest = "";
+  battleSpellCursorPos = 0;
 
   battleSession.answeredCurrent = false;
   battleSession.timeLeft = 15;
@@ -4723,22 +4831,42 @@ function renderBattleQuestion() {
   }, 1000);
 }
 
+function moveBattleSpellCursor(delta) {
+  if (battleSession.answeredCurrent) return;
+  const next = Math.max(0, Math.min(battleSpellTypedRest.length, battleSpellCursorPos + delta));
+  if (next === battleSpellCursorPos) return;
+  battleSpellCursorPos = next;
+  renderBattleSpellBox(null);
+}
+
 function handleBattleKeyInput(ch) {
   if (battleSession.answeredCurrent) return;
   if (battleSpellTypedRest.length >= 32) return;
-  battleSpellTypedRest += ch.toLowerCase();
+  const pos = Math.max(0, Math.min(battleSpellTypedRest.length, battleSpellCursorPos));
+  battleSpellTypedRest = battleSpellTypedRest.slice(0, pos) + ch.toLowerCase() + battleSpellTypedRest.slice(pos);
+  battleSpellCursorPos = pos + 1;
   renderBattleSpellBox(null);
 }
 
 function handleBattleBackspace() {
-  if (battleSession.answeredCurrent || !battleSpellTypedRest.length) return;
-  battleSpellTypedRest = battleSpellTypedRest.slice(0, -1);
+  if (battleSession.answeredCurrent || battleSpellCursorPos <= 0 || !battleSpellTypedRest.length) return;
+  const pos = Math.max(0, Math.min(battleSpellTypedRest.length, battleSpellCursorPos));
+  battleSpellTypedRest = battleSpellTypedRest.slice(0, pos - 1) + battleSpellTypedRest.slice(pos);
+  battleSpellCursorPos = pos - 1;
+  renderBattleSpellBox(null);
+}
+
+function handleBattleDelete() {
+  if (battleSession.answeredCurrent || battleSpellCursorPos >= battleSpellTypedRest.length) return;
+  const pos = Math.max(0, Math.min(battleSpellTypedRest.length, battleSpellCursorPos));
+  battleSpellTypedRest = battleSpellTypedRest.slice(0, pos) + battleSpellTypedRest.slice(pos + 1);
   renderBattleSpellBox(null);
 }
 
 function handleBattleClear() {
   if (battleSession.answeredCurrent || !battleSpellTypedRest.length) return;
   battleSpellTypedRest = "";
+  battleSpellCursorPos = 0;
   renderBattleSpellBox(null);
 }
 
@@ -5833,6 +5961,8 @@ function bindEvents() {
   $$("#qSpellKeyboard [data-key]").forEach((keyBtn) => {
     keyBtn.addEventListener("click", () => handleSpellKeyInput(keyBtn.dataset.key));
   });
+  $("#qSpellCursorLeft")?.addEventListener("click", () => moveSpellCursor(-1));
+  $("#qSpellCursorRight")?.addEventListener("click", () => moveSpellCursor(1));
   $("#qSpellBackBtn")?.addEventListener("click", handleSpellBackspace);
   $("#qSpellClearBtn")?.addEventListener("click", handleSpellClear);
   $("#qSpellSubmitBtn")?.addEventListener("click", () => evaluateSpellSubmission());
@@ -5860,9 +5990,18 @@ function bindEvents() {
       if (/^[a-zA-Z ]$/.test(e.key) && !spellJudged) {
         e.preventDefault();
         handleSpellKeyInput(e.key);
+      } else if (e.key === "ArrowLeft" && !spellJudged) {
+        e.preventDefault();
+        moveSpellCursor(-1);
+      } else if (e.key === "ArrowRight" && !spellJudged) {
+        e.preventDefault();
+        moveSpellCursor(1);
       } else if (e.key === "Backspace" && !spellJudged) {
         e.preventDefault();
         handleSpellBackspace();
+      } else if (e.key === "Delete" && !spellJudged) {
+        e.preventDefault();
+        handleSpellDelete();
       } else if (e.key === "Escape" && !spellJudged) {
         e.preventDefault();
         handleSpellClear();
@@ -5933,9 +6072,18 @@ function bindEvents() {
       if (/^[a-zA-Z ]$/.test(e.key) && !battleSession.answeredCurrent) {
         e.preventDefault();
         handleBattleKeyInput(e.key);
+      } else if (e.key === "ArrowLeft" && !battleSession.answeredCurrent) {
+        e.preventDefault();
+        moveBattleSpellCursor(-1);
+      } else if (e.key === "ArrowRight" && !battleSession.answeredCurrent) {
+        e.preventDefault();
+        moveBattleSpellCursor(1);
       } else if (e.key === "Backspace" && !battleSession.answeredCurrent) {
         e.preventDefault();
         handleBattleBackspace();
+      } else if (e.key === "Delete" && !battleSession.answeredCurrent) {
+        e.preventDefault();
+        handleBattleDelete();
       } else if (e.key === "Escape" && !battleSession.answeredCurrent) {
         e.preventDefault();
         handleBattleClear();
@@ -6138,6 +6286,8 @@ function bindEvents() {
   $$("#battleSpellKeyboard [data-bkey]").forEach((keyBtn) => {
     keyBtn.addEventListener("click", () => handleBattleKeyInput(keyBtn.dataset.bkey));
   });
+  $("#battleSpellCursorLeft")?.addEventListener("click", () => moveBattleSpellCursor(-1));
+  $("#battleSpellCursorRight")?.addEventListener("click", () => moveBattleSpellCursor(1));
   $("#battleSpellBackBtn")?.addEventListener("click", handleBattleBackspace);
   $("#battleSpellClearBtn")?.addEventListener("click", handleBattleClear);
   $("#battleSpellSubmitBtn")?.addEventListener("click", () => submitBattleSpelling(false));
