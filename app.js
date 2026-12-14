@@ -253,6 +253,11 @@ let listenState = {
 // 対戦状態（スペリング早打ち：日本語→英語・例文・派生語 ＆ 1文字目表示切替対応）
 let battleRoomUnsub = null;
 let battleUsersUnsub = null;
+let battleInvitesUnsub = null;
+let activeBattleInvite = null;
+let dismissedBattleInviteIds = new Set();
+let sentBattleInviteUids = new Set();
+let battleAuthChecking = false;
 let battleRemoteRoomDoc = null;
 let battleRemoteUsersMap = new Map();
 let battleHostSeenOnce = false;
@@ -1485,6 +1490,7 @@ function setupAuthListeners() {
 
       subscribeUserDoc(user.uid);
       subscribeFriendRequests(user.uid);
+      subscribeBattleInvites(user.uid);
       $("#authGate")?.classList.add("hidden");
 
       if (!state.nickname && justSignedUpInteractive) {
@@ -1496,6 +1502,9 @@ function setupAuthListeners() {
       if (cloudUnsubscribe) { cloudUnsubscribe(); cloudUnsubscribe = null; }
       if (friendReqUnsubscribe) { friendReqUnsubscribe(); friendReqUnsubscribe = null; }
       if (friendUsersReqUnsubscribe) { friendUsersReqUnsubscribe(); friendUsersReqUnsubscribe = null; }
+      if (battleInvitesUnsub) { battleInvitesUnsub(); battleInvitesUnsub = null; }
+      activeBattleInvite = null;
+      renderBattleInviteBanner();
       lastSyncTimeStr = "";
       updateSyncUi();
       renderHomeView();
@@ -3532,6 +3541,71 @@ function renderSpellQuestion() {
   renderSpellInputBox(null);
 }
 
+function alignSpellDiff(typedRaw, acceptedList = []) {
+  const typed = String(typedRaw || "").toLowerCase();
+  const candidates = (Array.isArray(acceptedList) ? acceptedList : [])
+    .map((s) => String(s || "").trim().toLowerCase())
+    .filter(Boolean);
+  if (!candidates.length) {
+    return typed.split("").map((ch) => ({ type: "wrong", ch }));
+  }
+
+  // 最も編集距離が近い正解候補を選ぶ
+  const buildMatrix = (a, b) => {
+    const m = a.length;
+    const n = b.length;
+    const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+    for (let i = 0; i <= m; i++) dp[i][0] = i;
+    for (let j = 0; j <= n; j++) dp[0][j] = j;
+    for (let i = 1; i <= m; i++) {
+      for (let j = 1; j <= n; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        dp[i][j] = Math.min(
+          dp[i - 1][j] + 1,       // extra typed char
+          dp[i][j - 1] + 1,       // missing target char
+          dp[i - 1][j - 1] + cost // match or substitute
+        );
+      }
+    }
+    return dp;
+  };
+
+  let bestTarget = candidates[0];
+  let bestDp = buildMatrix(typed, bestTarget);
+  let bestDist = bestDp[typed.length][bestTarget.length];
+  for (let k = 1; k < candidates.length; k++) {
+    const dp = buildMatrix(typed, candidates[k]);
+    const dist = dp[typed.length][candidates[k].length];
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestTarget = candidates[k];
+      bestDp = dp;
+    }
+  }
+
+  const tokens = [];
+  let i = typed.length;
+  let j = bestTarget.length;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && typed[i - 1] === bestTarget[j - 1] && bestDp[i][j] === bestDp[i - 1][j - 1]) {
+      tokens.push({ type: "ok", ch: typed[i - 1] });
+      i--;
+      j--;
+    } else if (i > 0 && j > 0 && bestDp[i][j] === bestDp[i - 1][j - 1] + 1) {
+      tokens.push({ type: "wrong", ch: typed[i - 1] });
+      i--;
+      j--;
+    } else if (j > 0 && bestDp[i][j] === bestDp[i][j - 1] + 1) {
+      tokens.push({ type: "miss", ch: bestTarget[j - 1] });
+      j--;
+    } else {
+      tokens.push({ type: "wrong", ch: typed[i - 1] });
+      i--;
+    }
+  }
+  return tokens.reverse();
+}
+
 function renderEditableSpellBox({
   box,
   firstEl,
@@ -3542,10 +3616,45 @@ function renderEditableSpellBox({
   typedRest,
   cursorPos,
   markResult,
+  acceptedList = [],
   isLocked,
   onSetCursor
 }) {
   const safePos = Math.max(0, Math.min(typedRest.length, Number(cursorPos) || 0));
+  const fullTyped = (firstChar || "") + (typedRest || "");
+
+  if (markResult === false && Array.isArray(acceptedList) && acceptedList.length > 0) {
+    // 判定後（不正解）：入力枠の中で1文字ごとに色分け（緑=一致、赤+下線=誤り、薄い赤の＿=抜け）
+    const tokens = alignSpellDiff(fullTyped, acceptedList);
+    if (firstEl) {
+      firstEl.textContent = "";
+      firstEl.onclick = null;
+    }
+    if (restEl) {
+      restEl.innerHTML = tokens.map((t) => {
+        if (t.type === "ok") {
+          const disp = t.ch === " " ? "&nbsp;" : escapeHtml(t.ch);
+          return `<span class="spell-char spell-diff-ok">${disp}</span>`;
+        }
+        if (t.type === "miss") {
+          return `<span class="spell-diff-miss" title="1文字不足">_</span>`;
+        }
+        const disp = t.ch === " " ? "&nbsp;" : escapeHtml(t.ch);
+        return `<span class="spell-char spell-diff-wrong">${disp}</span>`;
+      }).join("");
+    }
+    if (box) {
+      box.classList.remove("is-correct", "is-wrong", "is-long", "is-xlong");
+      box.classList.add("is-wrong");
+      if (tokens.length >= 15) box.classList.add("is-xlong");
+      else if (tokens.length >= 11) box.classList.add("is-long");
+      box.onclick = null;
+    }
+    if (leftBtn) leftBtn.disabled = true;
+    if (rightBtn) rightBtn.disabled = true;
+    return;
+  }
+
   if (firstEl) {
     firstEl.textContent = firstChar;
     firstEl.onclick = isLocked ? null : (e) => {
@@ -3581,9 +3690,11 @@ function renderEditableSpellBox({
     }
   }
   if (box) {
-    box.classList.remove("is-correct", "is-wrong");
+    box.classList.remove("is-correct", "is-wrong", "is-long", "is-xlong");
     if (markResult === true) box.classList.add("is-correct");
     else if (markResult === false) box.classList.add("is-wrong");
+    if (fullTyped.length >= 15) box.classList.add("is-xlong");
+    else if (fullTyped.length >= 11) box.classList.add("is-long");
     box.onclick = isLocked ? null : (e) => {
       const chars = restEl ? Array.from(restEl.querySelectorAll(".spell-char")) : [];
       if (!chars.length) {
@@ -3614,6 +3725,7 @@ function renderSpellInputBox(markResult = null) {
     typedRest: spellTypedRest,
     cursorPos: spellCursorPos,
     markResult,
+    acceptedList: spellAcceptedNormalized,
     isLocked: spellJudged,
     onSetCursor: (pos) => {
       spellCursorPos = Math.max(0, Math.min(spellTypedRest.length, pos));
@@ -4023,6 +4135,20 @@ function openBattlePicker() {
   updateBackButtonVisibility();
 }
 
+function setBattleAuthChecking(checking) {
+  battleAuthChecking = Boolean(checking);
+  const createBtn = $("#btnCreateRoom");
+  const joinBtn = $("#btnJoinRoom");
+  if (createBtn) {
+    createBtn.disabled = battleAuthChecking;
+    createBtn.textContent = battleAuthChecking ? "接続確認中..." : "ルームを作成";
+  }
+  if (joinBtn) {
+    joinBtn.disabled = battleAuthChecking;
+    joinBtn.textContent = battleAuthChecking ? "確認中..." : "参加";
+  }
+}
+
 function openBattleSubPanel(panelType) {
   $("#battlePickerPanel")?.classList.add("hidden");
   $("#battleMatchPanel")?.classList.toggle("hidden", panelType !== "match");
@@ -4032,16 +4158,174 @@ function openBattleSubPanel(panelType) {
   updateSyncUi();
   updateBattleAuthBanner();
   if (panelType === "match" && navigator.onLine !== false) {
-    ensureFirebaseAndAuthReady().then(() => {
+    const needsCheck = !(firebaseReady && currentUser);
+    if (needsCheck) setBattleAuthChecking(true);
+    ensureFirebaseAndAuthReady().finally(() => {
+      setBattleAuthChecking(false);
       updateSyncUi();
       updateBattleAuthBanner();
     });
+  } else if (panelType === "match") {
+    setBattleAuthChecking(false);
   }
   if (panelType === "friends") {
     checkOutgoingFriendApprovals().then(() => renderFriendsList());
     renderFriendsList();
   }
   updateBackButtonVisibility();
+}
+
+const BATTLE_INVITE_TTL_MS = 10 * 60 * 1000; // 10分
+
+function renderBattleInviteBanner() {
+  const banner = $("#battleInviteBanner");
+  if (!banner) return;
+  const inv = activeBattleInvite;
+  if (!inv || !inv.roomCode || battleSession.roomCode === inv.roomCode) {
+    banner.classList.add("hidden");
+    return;
+  }
+  const textEl = $("#battleInviteText");
+  const metaEl = $("#battleInviteMeta");
+  if (textEl) textEl.textContent = `${inv.fromName || "フレンド"}さんから対戦の招待が届いています`;
+  if (metaEl) {
+    const fmt = BATTLE_FORMAT_LABELS[inv.format] || "日本語 → 英語";
+    metaEl.textContent = `範囲 No.${inv.minNo || 1}〜${inv.maxNo || 100} ／ ${inv.count || 10}問 ／ ${fmt}`;
+  }
+  banner.classList.remove("hidden");
+}
+
+function subscribeBattleInvites(uid) {
+  if (battleInvitesUnsub) {
+    battleInvitesUnsub();
+    battleInvitesUnsub = null;
+  }
+  activeBattleInvite = null;
+  renderBattleInviteBanner();
+  if (!firebaseReady || !db || !uid) return;
+
+  try {
+    const iq = query(collection(db, "battleInvites"), where("toUid", "==", uid));
+    battleInvitesUnsub = onSnapshot(iq, (snap) => {
+      const now = Date.now();
+      let latest = null;
+      snap.forEach((d) => {
+        const data = d.data() || {};
+        if (data.status !== "pending") return;
+        if (dismissedBattleInviteIds.has(d.id)) return;
+        const createdMs = Number(data.createdAtMs || 0);
+        if (createdMs && now - createdMs > BATTLE_INVITE_TTL_MS) return;
+        if (!latest || createdMs > Number(latest.createdAtMs || 0)) {
+          latest = { id: d.id, ...data };
+        }
+      });
+      activeBattleInvite = latest;
+      renderBattleInviteBanner();
+    }, () => {
+      // battleInvites コレクションが未許可の場合は静かに無視
+    });
+  } catch (_) {}
+}
+
+async function acceptBattleInviteAction() {
+  const inv = activeBattleInvite;
+  if (!inv || !inv.roomCode) return;
+  const inviteId = inv.id;
+  const roomCode = inv.roomCode;
+  dismissedBattleInviteIds.add(inviteId);
+  activeBattleInvite = null;
+  renderBattleInviteBanner();
+
+  if (firebaseReady && db && inviteId) {
+    setDoc(doc(db, "battleInvites", inviteId), { status: "accepted", updatedAtMs: Date.now() }, { merge: true }).catch(() => {});
+  }
+
+  switchTab("battle");
+  openBattleSubPanel("match");
+  await joinBattleRoomAction(roomCode);
+}
+
+function dismissBattleInviteAction() {
+  const inv = activeBattleInvite;
+  if (!inv) return;
+  dismissedBattleInviteIds.add(inv.id);
+  activeBattleInvite = null;
+  renderBattleInviteBanner();
+  if (firebaseReady && db && inv.id) {
+    setDoc(doc(db, "battleInvites", inv.id), { status: "declined", updatedAtMs: Date.now() }, { merge: true }).catch(() => {});
+  }
+}
+
+async function sendBattleInviteToFriend(friend) {
+  if (!friend || !friend.uid || !battleSession.roomCode || battleSession.localOnly) return;
+  if (!firebaseReady || !db || !currentUser) {
+    showToast("招待を送るにはログインが必要です");
+    return;
+  }
+  try {
+    await addDoc(collection(db, "battleInvites"), {
+      fromUid: currentUser.uid,
+      fromName: myPlayerName(),
+      toUid: friend.uid,
+      roomCode: battleSession.roomCode,
+      minNo: battleSession.minNo,
+      maxNo: battleSession.maxNo,
+      count: battleSession.count,
+      format: battleSession.format,
+      status: "pending",
+      createdAtMs: Date.now(),
+      createdAt: serverTimestamp()
+    });
+    sentBattleInviteUids.add(friend.uid);
+    renderWaitingInviteFriends();
+    showToast(`${friend.nickname || friend.friendId || "フレンド"} さんに招待を送りました`);
+  } catch (err) {
+    console.warn("Battle invite send error:", err);
+    showToast("招待の送信に失敗しました（Firebase設定をご確認ください）");
+  }
+}
+
+function renderWaitingInviteFriends() {
+  const wrap = $("#battleInviteFriendsWrap");
+  const listEl = $("#battleInviteFriendsList");
+  if (!wrap || !listEl) return;
+
+  const canInvite = Boolean(battleSession.isHost && !battleSession.localOnly && firebaseReady && currentUser);
+  const friends = Array.isArray(state.friends) ? state.friends : [];
+  if (!canInvite || !friends.length) {
+    wrap.classList.add("hidden");
+    listEl.innerHTML = "";
+    return;
+  }
+
+  const joinedUids = new Set(Object.keys(battleSession.players || {}));
+  const invitable = friends.filter((f) => f && f.uid && !joinedUids.has(f.uid));
+  if (!invitable.length) {
+    wrap.classList.add("hidden");
+    listEl.innerHTML = "";
+    return;
+  }
+
+  wrap.classList.remove("hidden");
+  listEl.innerHTML = invitable.map((f) => {
+    const sent = sentBattleInviteUids.has(f.uid);
+    return `
+      <div class="battle-player-row">
+        <span>${escapeHtml(f.nickname || f.friendId || "フレンド")}</span>
+        <button type="button" class="${sent ? "sub-btn" : "primary-btn"} battle-invite-btn" data-invite-uid="${escapeHtml(f.uid)}"${sent ? " disabled" : ""}>
+          ${sent ? "招待済み" : "招待する"}
+        </button>
+      </div>
+    `;
+  }).join("");
+
+  listEl.querySelectorAll("[data-invite-uid]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const uid = btn.dataset.inviteUid;
+      const target = invitable.find((f) => f.uid === uid);
+      if (target) sendBattleInviteToFriend(target);
+    });
+  });
 }
 
 function renderBattleFriendView() {
@@ -4357,6 +4641,7 @@ function reconcileBattleRemoteState() {
   if (isWaiting) {
     updateBattleWaitingMeta();
     renderWaitingPlayers();
+    renderWaitingInviteFriends();
   }
   renderBattleScoreboard();
 
@@ -4399,6 +4684,7 @@ async function createBattleRoomAction() {
     }
 
     stopBattleSubscriptions();
+    sentBattleInviteUids.clear();
     const cloudReady = await ensureFirebaseAndAuthReady();
 
     const code = generateCode(6);
@@ -4545,11 +4831,14 @@ async function findActiveBattleRoom(code) {
   return null;
 }
 
-async function joinBattleRoomAction() {
+async function joinBattleRoomAction(overrideCode = "") {
   const joinBtn = $("#btnJoinRoom");
-  if (joinBtn?.disabled) return;
+  if (joinBtn?.disabled && !overrideCode) return;
 
-  const code = normalizeRoomCode($("#battleJoinCodeInput")?.value || "");
+  const rawCode = typeof overrideCode === "string" && overrideCode.trim()
+    ? overrideCode
+    : ($("#battleJoinCodeInput")?.value || "");
+  const code = normalizeRoomCode(rawCode);
   if ($("#battleJoinCodeInput")) $("#battleJoinCodeInput").value = code;
   if (!code) {
     showToast("合言葉を入力してください");
@@ -4691,6 +4980,8 @@ function showBattleWaitingRoom() {
   $("#btnStartBattleMatch")?.classList.toggle("hidden", !battleSession.isHost);
   $("#battleWaitHint")?.classList.toggle("hidden", battleSession.isHost);
   renderWaitingPlayers();
+  renderWaitingInviteFriends();
+  renderBattleInviteBanner();
   updateBackButtonVisibility();
 }
 
@@ -4760,6 +5051,7 @@ function renderBattleSpellBox(markResult = null) {
     typedRest: battleSpellTypedRest,
     cursorPos: battleSpellCursorPos,
     markResult,
+    acceptedList: battleSpellAccepted,
     isLocked: Boolean(battleSession.answeredCurrent),
     onSetCursor: (pos) => {
       battleSpellCursorPos = Math.max(0, Math.min(battleSpellTypedRest.length, pos));
@@ -5003,6 +5295,8 @@ function leaveBattleRoom() {
   battleSession.roomCode = "";
   battleSession.sessionId = "";
   battleSession.status = "waiting";
+  sentBattleInviteUids.clear();
+  renderBattleInviteBanner();
 
   $("#battleWaitingRoom")?.classList.add("hidden");
   $("#battlePlayStage")?.classList.add("hidden");
@@ -6276,7 +6570,9 @@ function bindEvents() {
   });
 
   $("#btnCreateRoom")?.addEventListener("click", createBattleRoomAction);
-  $("#btnJoinRoom")?.addEventListener("click", joinBattleRoomAction);
+  $("#btnJoinRoom")?.addEventListener("click", () => joinBattleRoomAction());
+  $("#btnAcceptBattleInvite")?.addEventListener("click", acceptBattleInviteAction);
+  $("#btnDismissBattleInvite")?.addEventListener("click", dismissBattleInviteAction);
   $("#btnLeaveRoom")?.addEventListener("click", leaveBattleRoom);
   $("#btnExitBattlePlay")?.addEventListener("click", leaveBattleRoom);
   $("#btnBattleBackLobby")?.addEventListener("click", leaveBattleRoom);

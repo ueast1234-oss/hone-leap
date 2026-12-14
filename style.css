@@ -1898,25 +1898,40 @@ body.study-locked .app-shell {
   cursor: default;
 }
 .spell-char {
-  display: inline-block;
-  padding: 2px 0.5px;
+  display: inline;
+  padding: 0;
+  line-height: 1.25;
+  vertical-align: baseline;
   cursor: text;
 }
 .spell-input-box {
   min-height: 54px;
-  padding: 12px 16px;
+  padding: 12px 12px;
   border-radius: var(--radius-md);
   border: 1.5px solid var(--glass-border);
   background: var(--input-bg);
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: center;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 1.55rem;
+  font-size: 1.46rem;
+  line-height: 1.25;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   user-select: none;
-  word-break: break-all;
+}
+.spell-input-box::-webkit-scrollbar { display: none; }
+.spell-input-box.is-long {
+  font-size: 1.18rem;
+  letter-spacing: 0.02em;
+}
+.spell-input-box.is-xlong {
+  font-size: 0.98rem;
+  letter-spacing: 0.01em;
 }
 .spell-input-box.is-correct {
   border-color: var(--lv-3);
@@ -1924,25 +1939,52 @@ body.study-locked .app-shell {
 }
 .spell-input-box.is-wrong {
   border-color: var(--lv-1);
-  color: var(--lv-1);
+  color: var(--text-main);
 }
 .spell-first-char {
+  display: inline;
+  line-height: 1.25;
+  vertical-align: baseline;
   color: var(--accent-strong);
 }
 .spell-typed-rest {
+  display: inline;
+  line-height: 1.25;
+  vertical-align: baseline;
   color: inherit;
 }
 [data-theme="night-charcoal"] .spell-first-char {
   color: var(--accent);
 }
 .spell-input-box.is-correct .spell-first-char { color: var(--lv-3); }
-.spell-input-box.is-wrong .spell-first-char { color: var(--lv-1); }
+.spell-diff-ok {
+  color: var(--lv-3);
+}
+.spell-diff-wrong {
+  color: var(--lv-1);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.spell-diff-miss {
+  display: inline-block;
+  min-width: 0.55em;
+  text-align: center;
+  color: var(--lv-1);
+  opacity: 0.58;
+  border-bottom: 2px dotted var(--lv-1);
+  margin: 0 1px;
+  line-height: 1.1;
+  vertical-align: baseline;
+  font-size: 0.85em;
+}
 
 .spell-cursor {
   display: inline-block;
   width: 2.5px;
-  height: 1.35em;
-  margin-left: 2px;
+  height: 1.15em;
+  margin: 0 1px;
+  vertical-align: -0.15em;
   background: var(--accent);
   border-radius: 2px;
   animation: blinkCursor 1s steps(2, start) infinite;
@@ -1960,13 +2002,61 @@ body.study-locked .app-shell {
 }
 .streak-progress-pill {
   margin-top: 8px;
-  padding: 7px 12px;
+  padding: 6px 10px;
   border-radius: 999px;
   background: var(--chip-bg);
   color: var(--text-sub);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
   display: inline-block;
+  max-width: 100%;
+}
+
+/* リアルタイム対戦 招待通知バナー ＆ 待機室フレンド招待 */
+.battle-invite-banner {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1.5px solid var(--accent);
+  background: var(--glass-bg-strong);
+}
+.battle-invite-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 0.88rem;
+}
+.battle-invite-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.battle-invite-actions .primary-btn,
+.battle-invite-actions .sub-btn {
+  padding: 7px 12px;
+  font-size: 0.8rem;
+}
+.battle-invite-btn {
+  padding: 5px 12px;
+  font-size: 0.78rem;
+  border-radius: 999px;
+}
+@media (max-width: 480px) {
+  .battle-invite-banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .battle-invite-actions {
+    justify-content: flex-end;
+  }
 }
 .streak-progress-pill.promoted {
   background: rgba(46, 158, 102, 0.18);

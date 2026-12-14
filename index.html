@@ -439,6 +439,18 @@
       </button>
     </header>
 
+    <!-- リアルタイム対戦 招待通知バナー -->
+    <div id="battleInviteBanner" class="glass-card battle-invite-banner hidden" role="status" aria-live="polite">
+      <div class="battle-invite-info">
+        <strong id="battleInviteText">対戦の招待が届いています</strong>
+        <span id="battleInviteMeta" class="sub-label"></span>
+      </div>
+      <div class="battle-invite-actions">
+        <button id="btnAcceptBattleInvite" class="primary-btn" type="button">参加する</button>
+        <button id="btnDismissBattleInvite" class="sub-btn" type="button">閉じる</button>
+      </div>
+    </div>
+
     <!-- ==================== 1. ホーム画面 ==================== -->
     <section id="view-home" class="view active">
       <div class="glass-card hero-card">
@@ -1173,6 +1185,10 @@
           <div>
             <p class="filter-label" style="margin-bottom:6px;">参加メンバー</p>
             <div id="battlePlayersList" class="battle-players-list"></div>
+          </div>
+          <div id="battleInviteFriendsWrap" class="hidden">
+            <p class="filter-label" style="margin-bottom:6px;">フレンドを招待</p>
+            <div id="battleInviteFriendsList" class="battle-players-list"></div>
           </div>
           <button id="btnStartBattleMatch" class="primary-btn full-btn hidden" type="button">
             対戦をはじめる
