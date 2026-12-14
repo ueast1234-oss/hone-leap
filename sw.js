@@ -2,7 +2,7 @@
 // HONE - Service Worker (GitHub Pages Subpath & Redirect-Safe)
 // =========================================================
 
-const CACHE_NAME = 'hone-cache-v68';
+const CACHE_NAME = 'hone-cache-v69';
 
 const ASSETS_TO_CACHE = [
   './index.html',
@@ -71,7 +71,7 @@ self.addEventListener('fetch', (event) => {
   // Navigation requests: serve cached ./index.html offline, avoid redirected responses
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request.url, { redirect: 'follow' })
+      fetch(event.request.url, { redirect: 'follow', cache: 'no-cache' })
         .then((netRes) => {
           if (netRes && netRes.status === 200 && netRes.type === 'basic' && !netRes.redirected) {
             const copy = netRes.clone();

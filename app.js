@@ -6849,10 +6849,25 @@ function initApp() {
 }
 
 if ("serviceWorker" in navigator) {
+  let swReloading = false;
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || swReloading) return;
+    swReloading = true;
+    window.location.reload();
+  });
+
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch((err) => {
-      console.warn("SW registration skipped:", err);
-    });
+    navigator.serviceWorker
+      .register("./sw.js", { updateViaCache: "none" })
+      .then((reg) => {
+        if (navigator.onLine !== false) {
+          reg.update().catch(() => {});
+        }
+      })
+      .catch((err) => {
+        console.warn("SW registration skipped:", err);
+      });
   });
 }
 
