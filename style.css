@@ -1462,11 +1462,13 @@ body.kbd-hidden .qwerty-board {
   .action-tile .tile-title { font-size: 1.04rem; }
 
   /* 学習・フレンドのモード選択カードを2列グリッドで見やすく */
+  .study-picker,
   .mode-picker-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
     max-width: 820px;
+    width: 100%;
     margin: 0 auto;
   }
   .mode-pick-card {
@@ -1477,7 +1479,12 @@ body.kbd-hidden .qwerty-board {
   .mode-pick-desc { font-size: 0.86rem; }
 
   /* 入力欄・ボタンをiPadで押しやすく（16px以上でiOS自動ズームも防止） */
-  .num-input,
+  .num-input {
+    width: 72px;
+    padding: 6px 8px;
+    min-height: 44px;
+    font-size: 1rem;
+  }
   .select-input,
   .text-input {
     min-height: 44px;
