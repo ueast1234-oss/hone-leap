@@ -89,7 +89,11 @@ body[data-size="sm"] { font-size: 13px; }
 body[data-size="md"] { font-size: 14.5px; }
 body[data-size="lg"] { font-size: 16.5px; }
 
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
 
 html, body {
   margin: 0;
@@ -98,6 +102,12 @@ html, body {
   font-family: var(--font-app, sans-serif);
   color: var(--text-main);
   background: var(--bg-gradient) fixed;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+}
+
+button, a, input, select, textarea {
+  touch-action: manipulation;
 }
 
 .hidden { display: none !important; }
@@ -1443,17 +1453,65 @@ body.kbd-hidden .qwerty-board {
     gap: 18px;
     align-items: start;
   }
-  #view-home > .action-grid { margin-top: 0; grid-template-columns: 1fr; gap: 12px; }
+  #view-home > .action-grid { margin-top: 0; grid-template-columns: 1fr; gap: 14px; }
   #view-home > .calendar-card { grid-column: 1 / -1; margin-top: 0; }
-  .action-tile { padding: 20px 22px; }
+  .action-tile {
+    padding: 22px 24px;
+    min-height: 66px;
+  }
+  .action-tile .tile-title { font-size: 1.04rem; }
 
+  /* 学習・フレンドのモード選択カードを2列グリッドで見やすく */
+  .mode-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    max-width: 820px;
+    margin: 0 auto;
+  }
+  .mode-pick-card {
+    padding: 22px 24px;
+    min-height: 88px;
+  }
+  .mode-pick-title { font-size: 1.06rem; }
+  .mode-pick-desc { font-size: 0.86rem; }
+
+  /* 入力欄・ボタンをiPadで押しやすく（16px以上でiOS自動ズームも防止） */
+  .num-input,
+  .select-input,
+  .text-input {
+    min-height: 44px;
+    font-size: 1rem;
+  }
+  .primary-btn,
+  .sub-btn {
+    min-height: 46px;
+    font-size: 0.98rem;
+  }
+  .rate-btn {
+    min-height: 48px;
+    font-size: 0.98rem;
+  }
+
+  /* 単語帳：iPad縦向き(768px〜)でも右リストを広く確保＆タップしやすく */
   #view-vocab.active {
     display: grid;
-    grid-template-columns: 320px minmax(0, 1fr);
+    grid-template-columns: 276px minmax(0, 1fr);
     gap: 18px;
     align-items: start;
   }
   #view-vocab > .filter-card { position: sticky; top: 68px; margin-bottom: 0; }
+  .vocab-row { padding: 14px 16px; gap: 12px; }
+  .vocab-word { font-size: 1.1rem; }
+  .vocab-meaning-line { font-size: 0.94rem; }
+  .vocab-dot-btn,
+  .vocab-detail-btn {
+    width: 38px;
+    height: 38px;
+  }
+  .vocab-accordion { padding: 0 18px 16px; }
+  .acc-text { font-size: 0.96rem; line-height: 1.55; }
+  .deriv-row { font-size: 0.94rem; gap: 8px; }
 
   .vocab-listen-bar {
     flex-direction: row;
@@ -1575,15 +1633,26 @@ body.kbd-hidden .qwerty-board {
   }
   #view-settings > .sync-banner { grid-column: 1 / -1; margin-bottom: 0; }
 
-  .bottom-nav { max-width: 680px; bottom: 16px; }
-  .nav-tab { flex-direction: row; gap: 6px; font-size: 0.82rem; }
+  .bottom-nav { max-width: 720px; bottom: 16px; padding: 6px 12px; }
+  .nav-tab { flex-direction: row; gap: 8px; font-size: 0.88rem; min-height: 48px; }
   .floating-red-bar {
-    left: max(calc(50% - 520px + 32px + 338px), 370px);
+    left: max(calc(50% - 520px + 32px + 294px), 326px);
     right: max(calc(50% - 520px + 32px), 32px);
     width: auto;
     max-width: none;
     transform: none;
     bottom: calc(var(--nav-h) + 24px);
+  }
+}
+
+/* iPad横向き・PC（1024px以上）で単語帳サイドバーをゆったり表示 */
+@media (min-width: 1024px) {
+  #view-vocab.active {
+    grid-template-columns: 320px minmax(0, 1fr);
+    gap: 20px;
+  }
+  .floating-red-bar {
+    left: max(calc(50% - 520px + 32px + 340px), 372px);
   }
 }
 
