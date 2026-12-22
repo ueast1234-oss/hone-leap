@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" id="metaThemeColor" content="#e5e5ea" />
+  <meta name="theme-color" id="metaThemeColor" content="#edf3f8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>HONE - 英単語学習</title>
@@ -466,7 +466,7 @@
         </button>
       </div>
 
-      <div class="home-hero-open">
+      <div class="glass-card hero-card">
         <div class="hero-head">
           <div>
             <span id="homeUserGreeting" class="sub-label">今日の学習</span>
@@ -500,42 +500,41 @@
         </div>
         <div id="homeLegend" class="legend-row"></div>
 
-        <div class="home-stats-inline">
-          <div class="home-stat-col">
+        <div class="stats-mini-grid">
+          <div class="stat-pill">
             <span class="sub-label">今日の学習</span>
             <strong id="homeTodayCount">0 語</strong>
           </div>
-          <div class="home-stat-divider" aria-hidden="true"></div>
-          <div class="home-stat-col">
+          <div class="stat-pill">
             <span class="sub-label">連続学習</span>
             <strong id="homeStreakDays">0 日</strong>
           </div>
         </div>
       </div>
 
-      <div class="action-grid home-action-list">
-        <button id="homeYesterdayBtn" class="action-tile home-action-row home-yesterday-row hidden" type="button">
+      <div class="action-grid">
+        <button id="homeYesterdayBtn" class="glass-card action-tile home-yesterday-tile hidden" type="button">
           <span class="home-yesterday-left">
             <span class="tile-title">昨日の復習</span>
             <span id="homeYesterdayCount" class="range-pill">0 語</span>
           </span>
-          <span class="ios-row-chevron" aria-hidden="true">›</span>
+          <span class="mode-pick-arrow" aria-hidden="true">›</span>
         </button>
-        <button class="action-tile home-action-row" type="button" data-jump="study" data-mode="flashcard">
+        <button class="glass-card action-tile" type="button" data-jump="study" data-mode="flashcard">
           <span class="tile-title">フラッシュカード</span>
-          <span class="ios-row-chevron" aria-hidden="true">›</span>
+          <span class="mode-pick-arrow" aria-hidden="true">›</span>
         </button>
-        <button class="action-tile home-action-row" type="button" data-jump="study" data-mode="quiz">
+        <button class="glass-card action-tile" type="button" data-jump="study" data-mode="quiz">
           <span class="tile-title">確認テスト</span>
-          <span class="ios-row-chevron" aria-hidden="true">›</span>
+          <span class="mode-pick-arrow" aria-hidden="true">›</span>
         </button>
-        <button class="action-tile home-action-row" type="button" data-jump="vocab" data-filter="weak">
+        <button class="glass-card action-tile" type="button" data-jump="vocab" data-filter="weak">
           <span class="tile-title">苦手な単語を復習</span>
-          <span class="ios-row-chevron" aria-hidden="true">›</span>
+          <span class="mode-pick-arrow" aria-hidden="true">›</span>
         </button>
-        <button class="action-tile home-action-row" type="button" data-jump="vocab" data-filter="all">
+        <button class="glass-card action-tile" type="button" data-jump="vocab" data-filter="all">
           <span class="tile-title">単語帳を開く</span>
-          <span class="ios-row-chevron" aria-hidden="true">›</span>
+          <span class="mode-pick-arrow" aria-hidden="true">›</span>
         </button>
       </div>
     </section>
@@ -543,14 +542,10 @@
     <!-- ==================== 2. 単語帳画面 ==================== -->
     <section id="view-vocab" class="view">
       <div class="vocab-top-controls">
-        <!-- 1行目：タイトル ＋ 赤シート（英/日）＋ 絞り込み開閉 -->
+        <!-- 1行目：タイトル ＋ 絞り込み開閉 -->
         <div class="vocab-head-row">
           <h2 class="tab-page-title" style="margin:0;">単語帳</h2>
           <div class="vocab-head-actions">
-            <div class="vocab-red-pills" role="group" aria-label="赤シート切替">
-              <button id="toggleRedEn" class="vocab-red-pill" type="button" role="switch" aria-checked="false" aria-label="英語の赤シート">英</button>
-              <button id="toggleRedJa" class="vocab-red-pill" type="button" role="switch" aria-checked="false" aria-label="日本語の赤シート">日</button>
-            </div>
             <button id="btnToggleVocabDrawer" class="vocab-filter-trigger" type="button" aria-expanded="false">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
@@ -634,7 +629,7 @@
         </div>
       </div>
 
-      <div id="vocabList" class="vocab-list vocab-grouped-list"></div>
+      <div id="vocabList" class="vocab-list vocab-cards-list"></div>
     </section>
 
     <!-- ==================== 3. 学習画面 ==================== -->
@@ -1454,160 +1449,113 @@
       </div>
     </section>
 
-    <!-- ==================== 6. 設定画面（iOSグループリスト仕様） ==================== -->
+    <!-- ==================== 6. 設定画面（元のグラスカード仕様） ==================== -->
     <section id="view-settings" class="view">
-      <div class="ios-group ios-group-full">
-        <div class="ios-group-card sync-banner">
-          <div class="sync-banner-left">
-            <span id="syncDot" class="sync-dot"></span>
-            <span id="syncStatusText" class="sync-status-text">未ログイン</span>
-          </div>
-          <button id="btnManualSync" class="sub-btn sync-now-btn" type="button">今すぐ同期</button>
+      <div class="glass-card sync-banner">
+        <div class="sync-banner-left">
+          <span id="syncDot" class="sync-dot"></span>
+          <span id="syncStatusText" class="sync-status-text">未ログイン</span>
         </div>
+        <button id="btnManualSync" class="sub-btn sync-now-btn" type="button">今すぐ同期</button>
       </div>
 
-      <div class="ios-group">
-        <p class="ios-group-title">学習・表示</p>
-        <div class="ios-group-card">
-          <div class="ios-row">
-            <label class="ios-row-label" for="setVoiceAccent">発音アクセント</label>
-            <div class="ios-select-wrap">
-              <select id="setVoiceAccent" class="ios-select">
-                <option value="en-US">アメリカ英語 (US)</option>
-                <option value="en-GB">イギリス英語 (UK)</option>
-              </select>
-              <svg class="ios-select-chevron" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 6 8 3 11 6"></polyline><polyline points="5 10 8 13 11 10"></polyline></svg>
-            </div>
-          </div>
-          <div class="ios-row">
-            <label class="ios-row-label" for="setAutoAudio">カードの自動発音</label>
-            <label class="ios-switch">
-              <input type="checkbox" id="setAutoAudio" checked />
-              <span class="ios-switch-slider"></span>
-            </label>
-          </div>
-          <div class="ios-row">
-            <label class="ios-row-label" for="setKeepPosOnRed">赤シート時も品詞を表示</label>
-            <label class="ios-switch">
-              <input type="checkbox" id="setKeepPosOnRed" checked />
-              <span class="ios-switch-slider"></span>
-            </label>
-          </div>
-          <div class="ios-row">
-            <label class="ios-row-label" for="setFontSize">文字サイズ</label>
-            <div class="ios-select-wrap">
-              <select id="setFontSize" class="ios-select">
-                <option value="sm">小</option>
-                <option value="md" selected>標準</option>
-                <option value="lg">大</option>
-              </select>
-              <svg class="ios-select-chevron" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 6 8 3 11 6"></polyline><polyline points="5 10 8 13 11 10"></polyline></svg>
-            </div>
-          </div>
-          <div class="ios-row">
-            <label class="ios-row-label" for="setFontFamily">フォント</label>
-            <div class="ios-select-wrap">
-              <select id="setFontFamily" class="ios-select">
-                <option value="sans" selected>ゴシック</option>
-                <option value="serif">明朝</option>
-              </select>
-              <svg class="ios-select-chevron" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 6 8 3 11 6"></polyline><polyline points="5 10 8 13 11 10"></polyline></svg>
-            </div>
-          </div>
-          <div class="ios-row">
-            <label class="ios-row-label" for="setTheme">テーマカラー</label>
-            <div class="ios-select-wrap">
-              <select id="setTheme" class="ios-select">
-                <option value="mist" selected>ライトミスト</option>
-                <option value="night-charcoal">ナイトチャコール</option>
-                <option value="sage-mist">セージミスト</option>
-                <option value="dusty-rose">ダスティローズ</option>
-              </select>
-              <svg class="ios-select-chevron" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 6 8 3 11 6"></polyline><polyline points="5 10 8 13 11 10"></polyline></svg>
-            </div>
-          </div>
+      <div class="glass-card study-setup">
+        <h3 class="card-title">学習・表示設定</h3>
+        <div class="setup-row">
+          <label class="filter-label" for="setVoiceAccent">発音アクセント</label>
+          <select id="setVoiceAccent" class="select-input">
+            <option value="en-US">アメリカ英語 (US)</option>
+            <option value="en-GB">イギリス英語 (UK)</option>
+          </select>
         </div>
+        <div class="setup-row">
+          <label class="filter-label" for="setAutoAudio">カードの自動発音</label>
+          <input type="checkbox" id="setAutoAudio" checked />
+        </div>
+        <div class="setup-row">
+          <label class="filter-label" for="setKeepPosOnRed">赤シート使用時も品詞を表示</label>
+          <input type="checkbox" id="setKeepPosOnRed" checked />
+        </div>
+        <div class="setup-row">
+          <label class="filter-label" for="setFontSize">文字サイズ</label>
+          <select id="setFontSize" class="select-input">
+            <option value="sm">小</option>
+            <option value="md" selected>標準</option>
+            <option value="lg">大</option>
+          </select>
+        </div>
+        <div class="setup-row">
+          <label class="filter-label" for="setFontFamily">フォント</label>
+          <select id="setFontFamily" class="select-input">
+            <option value="sans" selected>ゴシック</option>
+            <option value="serif">明朝</option>
+          </select>
+        </div>
+        <div class="setup-row">
+          <label class="filter-label" for="setTheme">テーマカラー</label>
+          <select id="setTheme" class="select-input">
+            <option value="mist" selected>ライトミスト</option>
+            <option value="night-charcoal">ナイトチャコール</option>
+            <option value="sage-mist">セージミスト</option>
+            <option value="dusty-rose">ダスティローズ</option>
+          </select>
+        </div>
+        <button id="btnOpenOnboarding" class="sub-btn full-btn" type="button" style="margin-top:4px;">
+          アプリの使い方ガイドを見る
+        </button>
+        <button id="btnOpenWhatsNew" class="sub-btn full-btn" type="button" style="display:flex;align-items:center;justify-content:space-between;">
+          <span>更新履歴</span>
+          <span id="settingsAppVersionLabel" class="sub-label">v1.8.1</span>
+        </button>
       </div>
 
-      <div class="ios-group">
-        <p class="ios-group-title">アカウント</p>
-        <div class="ios-group-card">
-          <div class="ios-row">
-            <span class="ios-row-label">ログインID</span>
-            <span id="authCurrentLoginId" class="ios-row-value">未ログイン</span>
-          </div>
-          <div class="ios-row">
-            <span class="ios-row-label">フレンドID</span>
-            <span id="authFriendId" class="ios-row-value">---</span>
-          </div>
-          <div class="ios-row">
-            <span class="ios-row-label">再設定用メール</span>
-            <div class="ios-row-right">
-              <span id="authRecoveryStatus" class="ios-row-value">未登録</span>
-              <button id="btnOpenRecoveryModal" class="text-btn ios-inline-btn" type="button">変更</button>
-            </div>
-          </div>
-          <div class="ios-row ios-row-stack">
-            <label class="ios-row-label" for="setDisplayNameInput">ニックネーム（1〜16文字）</label>
-            <div class="inline-edit-row">
-              <input type="text" id="setDisplayNameInput" class="text-input" maxlength="16" placeholder="ニックネーム" />
-              <button id="btnUpdateDisplayName" class="primary-btn" type="button">保存</button>
-            </div>
-          </div>
-          <button id="btnLogout" class="ios-row ios-row-btn is-danger" type="button">
-            <span>ログアウト</span>
-          </button>
+      <div class="glass-card study-setup">
+        <h3 class="card-title">アカウント</h3>
+        <div class="setup-row">
+          <span class="filter-label">ログインID</span>
+          <strong id="authCurrentLoginId">未ログイン</strong>
         </div>
+        <div class="setup-row">
+          <span class="filter-label">フレンドID</span>
+          <strong id="authFriendId">---</strong>
+        </div>
+        <div class="setup-row">
+          <span class="filter-label">再設定用メール</span>
+          <div class="ios-row-right">
+            <span id="authRecoveryStatus" class="sub-label">未登録</span>
+            <button id="btnOpenRecoveryModal" class="sub-btn ios-inline-btn" type="button" style="padding:5px 10px;">変更</button>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <label class="filter-label" for="setDisplayNameInput">ニックネーム（1〜16文字）</label>
+          <div class="inline-edit-row">
+            <input type="text" id="setDisplayNameInput" class="text-input" maxlength="16" placeholder="ニックネーム" />
+            <button id="btnUpdateDisplayName" class="primary-btn" type="button">保存</button>
+          </div>
+        </div>
+        <button id="btnLogout" class="sub-btn full-btn" type="button" style="color:var(--lv-1);">ログアウト</button>
       </div>
 
-      <div class="ios-group">
-        <p class="ios-group-title">ガイド・情報</p>
-        <div class="ios-group-card">
-          <button id="btnOpenOnboarding" class="ios-row ios-row-btn" type="button">
-            <span>アプリの使い方ガイドを見る</span>
-            <span class="ios-row-chevron" aria-hidden="true">›</span>
-          </button>
-          <button id="btnOpenWhatsNew" class="ios-row ios-row-btn" type="button">
-            <span>更新履歴</span>
-            <span class="ios-row-right">
-              <span id="settingsAppVersionLabel" class="ios-row-value">v1.8.0</span>
-              <span class="ios-row-chevron" aria-hidden="true">›</span>
-            </span>
-          </button>
-        </div>
+      <div class="glass-card study-setup">
+        <h3 class="card-title">単語・例文・派生語データ（CSV手動読込）</h3>
+        <p class="setting-desc" style="margin:0;">ローカルの単語・例文・派生語CSVファイルを読み込んで反映できます。</p>
+        <input type="file" id="csvFileInput" accept=".csv,text/csv" class="text-input" />
       </div>
 
-      <div class="ios-group">
-        <p class="ios-group-title">データ管理（CSV手動読込）</p>
-        <div class="ios-group-card">
-          <div class="ios-row ios-row-stack">
-            <p class="setting-desc" style="margin:0;">ローカルの単語・例文・派生語CSVファイルを読み込んで反映できます。</p>
-            <input type="file" id="csvFileInput" accept=".csv,text/csv" class="text-input" />
-          </div>
+      <div class="glass-card study-setup">
+        <h3 class="card-title">ご意見・誤植の報告</h3>
+        <div class="setup-row">
+          <label class="filter-label" for="fbCategory">種別</label>
+          <select id="fbCategory" class="select-input">
+            <option value="typo">誤植・意味の修正</option>
+            <option value="feature">機能のご要望</option>
+            <option value="bug">不具合の報告</option>
+            <option value="other">その他</option>
+          </select>
         </div>
-      </div>
-
-      <div class="ios-group">
-        <p class="ios-group-title">ご意見・誤植の報告</p>
-        <div class="ios-group-card">
-          <div class="ios-row">
-            <label class="ios-row-label" for="fbCategory">種別</label>
-            <div class="ios-select-wrap">
-              <select id="fbCategory" class="ios-select">
-                <option value="typo">誤植・意味の修正</option>
-                <option value="feature">機能のご要望</option>
-                <option value="bug">不具合の報告</option>
-                <option value="other">その他</option>
-              </select>
-              <svg class="ios-select-chevron" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 6 8 3 11 6"></polyline><polyline points="5 10 8 13 11 10"></polyline></svg>
-            </div>
-          </div>
-          <div class="ios-row ios-row-stack">
-            <input type="text" id="fbWordNo" class="text-input" placeholder="関連する単語番号（任意・例：No.125）" />
-            <textarea id="fbMessage" class="text-input" rows="3" placeholder="内容を入力してください"></textarea>
-            <button id="btnSendFeedback" class="primary-btn full-btn" type="button">送信する</button>
-          </div>
-        </div>
+        <input type="text" id="fbWordNo" class="text-input" placeholder="関連する単語番号（任意・例：No.125）" />
+        <textarea id="fbMessage" class="text-input" rows="3" placeholder="内容を入力してください"></textarea>
+        <button id="btnSendFeedback" class="primary-btn full-btn" type="button">送信する</button>
       </div>
 
       <footer class="settings-app-footer">HONE</footer>
@@ -1661,6 +1609,23 @@
       </div>
       <div id="whatsNewContent" class="whatsnew-list"></div>
       <button id="btnWhatsNewOk" class="primary-btn full-btn" type="button" style="margin-top:14px;">OK</button>
+    </div>
+  </div>
+
+  <!-- ==================== 赤シート切替バー（英・日ラベル付き） ==================== -->
+  <div id="floatingRedBar" class="floating-red-bar glass hidden" role="region" aria-label="赤シート切替">
+    <span class="red-bar-label">赤シート</span>
+    <div class="red-toggle-col red-col-en">
+      <span class="red-col-tag">英</span>
+      <button id="toggleRedEn" class="red-switch" type="button" role="switch" aria-checked="false" aria-label="英語の赤シート">
+        <span class="red-switch-knob"></span>
+      </button>
+    </div>
+    <div class="red-toggle-col red-col-ja">
+      <span class="red-col-tag">日</span>
+      <button id="toggleRedJa" class="red-switch" type="button" role="switch" aria-checked="false" aria-label="日本語の赤シート">
+        <span class="red-switch-knob"></span>
+      </button>
     </div>
   </div>
 

@@ -49,9 +49,18 @@ const STORAGE_KEYS = {
   LAST_SEEN_VERSION: "hone_last_seen_version"
 };
 
-const APP_VERSION = "1.8.0";
+const APP_VERSION = "1.8.1";
 
 const RELEASE_NOTES = [
+  {
+    version: "1.8.1",
+    date: "2026-12-22",
+    items: [
+      "ライトミスト／ナイトチャコール／セージミスト／ダスティローズの元の落ち着いた配色・グラス調カード、ホームの2×2アクション配置、設定画面のカードデザインを復元しました",
+      "単語帳は1単語ごとのカード枠＆下部赤シートバー（英／日ラベル付き）に戻しつつ、上段（単語・品詞・番号）＋下段（意味を1つずつ改行して縦に段分け）の見やすい縦積みレイアウトを維持・強化しました（派生語モードでも複数の意味を段分け表示）",
+      "全タブの固定ヘッダー帯廃止・上部余白 +40px・設定画面の右上歯車非表示・ボタン折り返し防止など、操作性の改善はそのまま引き継いでいます"
+    ]
+  },
   {
     version: "1.8.0",
     date: "2026-12-22",
@@ -123,10 +132,10 @@ const SYNTHETIC_EMAIL_DOMAINS = [
 ];
 
 const THEME_COLORS = {
-  "mist": "#e5e5ea",
-  "night-charcoal": "#000000",
-  "sage-mist": "#e5e5ea",
-  "dusty-rose": "#e5e5ea"
+  "mist": "#edf3f8",
+  "night-charcoal": "#1b1f27",
+  "sage-mist": "#eff5f2",
+  "dusty-rose": "#f9f1f4"
 };
 
 const VIEW_TITLES = {
@@ -2558,6 +2567,8 @@ function renderVocabList(display = buildVocabDisplayData()) {
       const lv = getDerivLevel(d.dKey);
       const speakTarget = cleanDerivativeSpeechWord(d.word) || w.word;
       const isOpen = openKeys.has(String(key)) ? " open" : "";
+      const dMeanings = splitMeanings(d.meaning || "—");
+      const dMeaningsHtml = `<div class="vocab-meanings-stack">${(dMeanings.length ? dMeanings : ["—"]).map((m) => `<span class="vocab-meaning-line">${escapeHtml(m)}</span>`).join("")}</div>`;
       return `
         <article class="vocab-item${isOpen}" data-item-key="${escapeHtml(key)}" data-no="${w.no}">
           <div class="vocab-row">
@@ -2579,7 +2590,7 @@ function renderVocabList(display = buildVocabDisplayData()) {
               </div>
             </div>
             <div class="vocab-row-bottom">
-              <span class="vocab-meaning-line">${escapeHtml(d.meaning || "—")}</span>
+              ${dMeaningsHtml}
             </div>
           </div>
           <div class="vocab-accordion">
@@ -2624,7 +2635,9 @@ function renderVocabList(display = buildVocabDisplayData()) {
               </div>
             </div>
             <div class="vocab-row-bottom">
-              <span class="vocab-meaning-line">${escapeHtml(ex.ja || "—")}</span>
+              <div class="vocab-meanings-stack">
+                <span class="vocab-meaning-line">${escapeHtml(ex.ja || "—")}</span>
+              </div>
             </div>
           </div>
           <div class="vocab-accordion">
@@ -2650,7 +2663,7 @@ function renderVocabList(display = buildVocabDisplayData()) {
       const exList = examplesMap.get(w.no) || [];
       const derivList = derivativesMap.get(w.no) || [];
       const isOpen = openKeys.has(String(w.no)) ? " open" : "";
-      const meaningsHtml = `<span class="vocab-meaning-line">${escapeHtml(w.meanings.join(" ／ "))}</span>`;
+      const meaningsHtml = `<div class="vocab-meanings-stack">${(w.meanings && w.meanings.length ? w.meanings : ["—"]).map((m) => `<span class="vocab-meaning-line">${escapeHtml(m)}</span>`).join("")}</div>`;
 
       const examplesHtml = exList.length
         ? `

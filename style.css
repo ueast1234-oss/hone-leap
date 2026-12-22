@@ -14,81 +14,85 @@
   --lv-2: #d98e2b;
   --lv-3: #2e9a62;
 
-  /* デフォルトテーマ: Light Mist（面3段階 #E5E5EA / #FFFFFF / #F2F2F7 ＋ 文字3段階 ＋ 1アクセント） */
-  --bg-gradient: #e5e5ea;
-  --glass-bg: #ffffff;
-  --glass-bg-strong: #ffffff;
-  --surface-sub: #f2f2f7;
-  --glass-border: rgba(60, 60, 67, 0.08);
-  --separator: #d1d1d6;
-  --shadow-soft: none;
-  --text-main: #1c1c1e;
-  --text-body: #3a3a3c;
-  --text-sub: #8e8e93;
+  /* デフォルトテーマ: Light Mist（元の落ち着いたグラス調配色＋1アクセント） */
+  --bg-gradient: linear-gradient(160deg, #edf3f8 0%, #e1ecf5 55%, #d6e4f0 100%);
+  --header-bg: #edf3f8;
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-bg-strong: rgba(255, 255, 255, 0.94);
+  --surface-sub: rgba(240, 246, 252, 0.88);
+  --glass-border: rgba(255, 255, 255, 0.88);
+  --separator: rgba(75, 114, 145, 0.16);
+  --shadow-soft: 0 8px 24px rgba(24, 48, 72, 0.08);
+  --text-main: #132232;
+  --text-body: #2c3e50;
+  --text-sub: #54697d;
   --accent: #4b7291;
   --accent-strong: #355a78;
   --accent-text: #ffffff;
-  --input-bg: #f2f2f7;
+  --input-bg: rgba(255, 255, 255, 0.88);
   --chip-bg: rgba(75, 114, 145, 0.12);
   --red-sheet-bg: #d94f4f;
 }
 
-/* Night Charcoal テーマ（iOSダーク面3段階 #000000 / #1C1C1E / #2C2C2E ＋ 文字3段階） */
+/* Night Charcoal テーマ（落ち着いたダークグラス配色） */
 [data-theme="night-charcoal"] {
-  --bg-gradient: #000000;
-  --glass-bg: #1c1c1e;
-  --glass-bg-strong: #1c1c1e;
-  --surface-sub: #2c2c2e;
-  --glass-border: rgba(255, 255, 255, 0.1);
-  --separator: #38383a;
-  --shadow-soft: none;
-  --text-main: #ffffff;
-  --text-body: #d1d1d6;
-  --text-sub: #8e8e93;
+  --bg-gradient: linear-gradient(160deg, #1b1f27 0%, #141820 55%, #0e1117 100%);
+  --header-bg: #1b1f27;
+  --glass-bg: rgba(34, 40, 50, 0.78);
+  --glass-bg-strong: rgba(36, 42, 54, 0.95);
+  --surface-sub: rgba(46, 54, 68, 0.86);
+  --glass-border: rgba(255, 255, 255, 0.11);
+  --separator: rgba(255, 255, 255, 0.12);
+  --shadow-soft: 0 10px 28px rgba(0, 0, 0, 0.36);
+  --text-main: #f1f5f9;
+  --text-body: #cbd5e1;
+  --text-sub: #94a3b8;
   --accent: #8fa8c8;
   --accent-strong: #a8c0dc;
-  --accent-text: #000000;
-  --input-bg: #2c2c2e;
+  --accent-text: #0f172a;
+  --input-bg: rgba(46, 54, 68, 0.88);
   --chip-bg: rgba(143, 168, 200, 0.18);
   --red-sheet-bg: #d94f4f;
 }
 
-/* Sage Mist テーマ（面3段階＋セージ1アクセント） */
+/* Sage Mist テーマ（落ち着いたセージグラス配色） */
 [data-theme="sage-mist"] {
-  --bg-gradient: #e5e5ea;
-  --glass-bg: #ffffff;
-  --glass-bg-strong: #ffffff;
-  --surface-sub: #f2f2f7;
-  --glass-border: rgba(60, 60, 67, 0.08);
-  --separator: #d1d1d6;
-  --shadow-soft: none;
-  --text-main: #1c1c1e;
-  --text-body: #3a3a3c;
-  --text-sub: #8e8e93;
+  --bg-gradient: linear-gradient(160deg, #eff5f2 0%, #e2eee8 55%, #d6e7df 100%);
+  --header-bg: #eff5f2;
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-bg-strong: rgba(255, 255, 255, 0.94);
+  --surface-sub: rgba(239, 246, 242, 0.88);
+  --glass-border: rgba(255, 255, 255, 0.88);
+  --separator: rgba(78, 122, 103, 0.16);
+  --shadow-soft: 0 8px 24px rgba(24, 58, 44, 0.08);
+  --text-main: #152820;
+  --text-body: #2a4238;
+  --text-sub: #536e62;
   --accent: #4e7a67;
   --accent-strong: #396150;
   --accent-text: #ffffff;
-  --input-bg: #f2f2f7;
+  --input-bg: rgba(255, 255, 255, 0.88);
   --chip-bg: rgba(78, 122, 103, 0.12);
   --red-sheet-bg: #d94f4f;
 }
 
-/* Dusty Rose テーマ（面3段階＋ローズ1アクセント） */
+/* Dusty Rose テーマ（落ち着いたローズグラス配色） */
 [data-theme="dusty-rose"] {
-  --bg-gradient: #e5e5ea;
-  --glass-bg: #ffffff;
-  --glass-bg-strong: #ffffff;
-  --surface-sub: #f2f2f7;
-  --glass-border: rgba(60, 60, 67, 0.08);
-  --separator: #d1d1d6;
-  --shadow-soft: none;
-  --text-main: #1c1c1e;
-  --text-body: #3a3a3c;
-  --text-sub: #8e8e93;
+  --bg-gradient: linear-gradient(160deg, #f9f1f4 0%, #f3e4ea 55%, #ecd9e1 100%);
+  --header-bg: #f9f1f4;
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-bg-strong: rgba(255, 255, 255, 0.94);
+  --surface-sub: rgba(250, 241, 245, 0.88);
+  --glass-border: rgba(255, 255, 255, 0.88);
+  --separator: rgba(176, 106, 130, 0.18);
+  --shadow-soft: 0 8px 24px rgba(78, 34, 52, 0.08);
+  --text-main: #2a1820;
+  --text-body: #472d38;
+  --text-sub: #7a5867;
   --accent: #b06a82;
   --accent-strong: #8f4e65;
   --accent-text: #ffffff;
-  --input-bg: #f2f2f7;
+  --input-bg: rgba(255, 255, 255, 0.88);
   --chip-bg: rgba(176, 106, 130, 0.12);
   --red-sheet-bg: #d94f4f;
 }
@@ -590,39 +594,24 @@ body[data-tab="settings"] #btnSettings {
   border-top: 0.5px solid var(--separator);
 }
 
-/* 単一白いグループリストの単語一覧＋縦積み行レイアウト */
-.vocab-grouped-list {
+/* 1単語ごとのカード枠 ＋ 縦積みレイアウト（上段：ドット・英単語・品詞・番号 / 下段：複数意味を1行ずつ段分け） */
+.vocab-cards-list {
   display: flex;
   flex-direction: column;
-  gap: 0 !important;
+  gap: 8px;
+}
+.vocab-cards-list .vocab-item {
+  border-radius: var(--radius-md);
   background: var(--glass-bg);
-  border-radius: 14px;
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-soft);
   overflow: hidden;
-  border: none;
-  box-shadow: none;
 }
-.vocab-grouped-list .vocab-item {
-  position: relative;
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
-  margin: 0;
-}
-.vocab-grouped-list .vocab-item + .vocab-item::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 16px;
-  right: 0;
-  height: 0.5px;
-  background: var(--separator);
-}
-.vocab-grouped-list .vocab-row {
+.vocab-cards-list .vocab-row {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 4px;
+  gap: 6px;
   padding: 12px 14px;
 }
 .vocab-row-top {
@@ -637,6 +626,7 @@ body[data-tab="settings"] #btnSettings {
   gap: 8px;
   min-width: 0;
   flex: 1;
+  flex-wrap: wrap;
 }
 .vocab-row-top-right {
   display: flex;
@@ -645,39 +635,47 @@ body[data-tab="settings"] #btnSettings {
   flex-shrink: 0;
 }
 .vocab-row-bottom {
-  padding-left: 28px;
+  padding-left: 34px;
 }
-.vocab-grouped-list .vocab-dot-btn {
-  width: 24px;
-  height: 24px;
+.vocab-cards-list .vocab-dot-btn {
+  width: 26px;
+  height: 26px;
   flex-shrink: 0;
   padding: 0;
 }
-.vocab-grouped-list .vocab-dot-btn .dot {
-  width: 9px;
-  height: 9px;
-  box-shadow: none;
+.vocab-cards-list .vocab-dot-btn .dot {
+  width: 11px;
+  height: 11px;
 }
-.vocab-grouped-list .vocab-word {
+.vocab-cards-list .vocab-word {
   font-size: 1.04rem;
   font-weight: 800;
   color: var(--text-main);
   line-height: 1.3;
   word-break: break-word;
 }
-.vocab-grouped-list .vocab-meaning-line {
-  display: inline;
-  font-size: 0.88rem;
+.vocab-cards-list .vocab-meanings-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+}
+.vocab-cards-list .vocab-meaning-line {
+  display: block;
+  font-size: 0.9rem;
   font-weight: 500;
   color: var(--text-body);
-  line-height: 1.48;
+  line-height: 1.45;
+  text-align: left;
+  word-break: break-word;
 }
-.vocab-grouped-list .vocab-no {
+.vocab-cards-list .vocab-no {
   font-size: 0.74rem;
   font-weight: 600;
   color: var(--text-sub);
 }
-.vocab-grouped-list .vocab-detail-btn {
+.vocab-cards-list .vocab-detail-btn {
   width: 28px;
   height: 28px;
   color: var(--text-sub);
@@ -813,9 +811,15 @@ body[data-tab="settings"] #btnSettings {
   height: 0.5px;
   background: var(--separator);
 }
+.home-yesterday-tile {
+  grid-column: 1 / -1;
+  border: 1.5px solid var(--accent);
+}
+.home-yesterday-tile .tile-title,
 .home-yesterday-row .tile-title {
   color: var(--accent-strong);
 }
+[data-theme="night-charcoal"] .home-yesterday-tile .tile-title,
 [data-theme="night-charcoal"] .home-yesterday-row .tile-title {
   color: var(--accent);
 }
@@ -1116,7 +1120,7 @@ body[data-tab="settings"] #btnSettings {
   justify-content: space-between;
   margin: 0 -14px;
   padding: calc(env(safe-area-inset-top, 0px) + 40px) 18px 10px;
-  background: var(--bg-gradient);
+  background: var(--header-bg);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -1803,11 +1807,11 @@ body[data-tab="settings"] #btnSettings {
   overflow: hidden;
 }
 .vocab-row {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1.05fr) minmax(0, 1.25fr) 30px;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 12px 14px;
   min-height: 52px;
 }
 
@@ -1942,7 +1946,14 @@ body[data-tab="settings"] #btnSettings {
   display: flex;
   align-items: center;
   justify-content: flex-start;
+  gap: 6px;
   padding-left: 4px;
+}
+.red-col-tag {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--text-sub);
+  white-space: nowrap;
 }
 .red-col-en,
 .red-col-ja {
@@ -2474,11 +2485,11 @@ body.kbd-hidden .qwerty-board {
   .bottom-nav { max-width: 720px; bottom: 16px; padding: 6px 12px; }
   .nav-tab { flex-direction: row; gap: 8px; font-size: 0.88rem; min-height: 48px; }
   .floating-red-bar {
-    left: max(calc(50% - 520px + 32px + 294px), 326px);
-    right: max(calc(50% - 520px + 32px), 32px);
-    width: auto;
-    max-width: none;
-    transform: none;
+    left: 50%;
+    right: auto;
+    width: calc(100% - 64px);
+    max-width: 720px;
+    transform: translateX(-50%);
     bottom: calc(var(--nav-h) + 24px);
   }
 }
