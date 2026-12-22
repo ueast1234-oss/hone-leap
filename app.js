@@ -49,9 +49,18 @@ const STORAGE_KEYS = {
   LAST_SEEN_VERSION: "hone_last_seen_version"
 };
 
-const APP_VERSION = "1.7.5";
+const APP_VERSION = "1.8.0";
 
 const RELEASE_NOTES = [
+  {
+    version: "1.8.0",
+    date: "2026-12-22",
+    items: [
+      "カラー設計を面3段階（背景#E5E5EA・カード#FFFFFF・サブ面#F2F2F7）＆文字3段階に刷新し、品詞バッジもさりげなく色分けしました",
+      "単語帳画面を全面整理：下部の赤シートバーを上部「英／日」トグルに統合し、1つの白いグループリスト＋縦積みレイアウトで見やすくしました",
+      "全画面の上部余白を +40px に拡張してiPhone上端との被りを防ぎ、各タブに太字ページタイトルとアクセント付きアイコンを追加しました"
+    ]
+  },
   {
     version: "1.7.5",
     date: "2026-12-22",
@@ -114,10 +123,10 @@ const SYNTHETIC_EMAIL_DOMAINS = [
 ];
 
 const THEME_COLORS = {
-  "mist": "#ffffff",
+  "mist": "#e5e5ea",
   "night-charcoal": "#000000",
-  "sage-mist": "#ffffff",
-  "dusty-rose": "#ffffff"
+  "sage-mist": "#e5e5ea",
+  "dusty-rose": "#e5e5ea"
 };
 
 const VIEW_TITLES = {
@@ -2468,6 +2477,16 @@ function updateVocabFoldUi() {
   if (listenSum) listenSum.textContent = `${spd}x ・ ${intv}秒`;
 }
 
+function posBadgeClass(pos) {
+  const p = String(pos || "").trim();
+  if (!p) return "";
+  if (p.includes("動")) return " pos-v";
+  if (p.includes("名")) return " pos-n";
+  if (p.includes("形")) return " pos-adj";
+  if (p.includes("副")) return " pos-adv";
+  return "";
+}
+
 function renderVocabView() {
   const minInp = $("#vocabMin");
   const maxInp = $("#vocabMax");
@@ -2480,6 +2499,21 @@ function renderVocabView() {
 
   const badge = $("#vocabCountBadge");
   if (badge) badge.textContent = `${display.items.length}${display.unitLabel}`;
+
+  const rangeSum = $("#vocabRangeSummary");
+  if (rangeSum) {
+    const s = Math.min(vocabMin, vocabMax);
+    const e = Math.max(vocabMin, vocabMax);
+    const typeLabel = VOCAB_TYPE_LABELS[vocabContentType] || "見出し語";
+    const q = vocabSearchQuery.trim();
+    if (q) {
+      rangeSum.textContent = `検索「${q}」・${display.items.length}${display.unitLabel}`;
+    } else if (vocabContentType !== "main") {
+      rangeSum.textContent = `${s}〜${e}・${typeLabel}・${display.items.length}${display.unitLabel}`;
+    } else {
+      rangeSum.textContent = `${s}〜${e}・${display.items.length}${display.unitLabel}`;
+    }
+  }
 
   renderVocabList(display);
   updateRedSheetClasses();
@@ -2527,27 +2561,26 @@ function renderVocabList(display = buildVocabDisplayData()) {
       return `
         <article class="vocab-item${isOpen}" data-item-key="${escapeHtml(key)}" data-no="${w.no}">
           <div class="vocab-row">
-            <button type="button" class="vocab-dot-btn" data-cycle-deriv="${escapeHtml(d.dKey)}" aria-label="習熟度を変更（現在: ${levelNames[lv]}）" title="タップで派生語の習熟度切替（現在: ${levelNames[lv]}）">
-              <span class="dot lv-${lv}"></span>
-            </button>
-            <div class="vocab-left">
-              <div class="vocab-no-row">
+            <div class="vocab-row-top">
+              <div class="vocab-row-top-left">
+                <button type="button" class="vocab-dot-btn" data-cycle-deriv="${escapeHtml(d.dKey)}" aria-label="習熟度を変更（現在: ${levelNames[lv]}）">
+                  <span class="dot lv-${lv}"></span>
+                </button>
+                <span class="vocab-word">${escapeHtml(d.word)}</span>
+                ${d.pos ? `<span class="pos-badge${posBadgeClass(d.pos)}">${escapeHtml(d.pos)}</span>` : ""}
+              </div>
+              <div class="vocab-row-top-right">
                 <span class="vocab-no">No.${w.no}</span>
-                ${d.pos ? `<span class="pos-badge vocab-pos-above">${escapeHtml(d.pos)}</span>` : ""}
-                <span class="vocab-parent-hint">${escapeHtml(w.word)}</span>
-              </div>
-              <span class="vocab-word">${escapeHtml(d.word)}</span>
-            </div>
-            <div class="vocab-right">
-              <div class="vocab-meanings-stack">
-                <span class="vocab-meaning-line">${escapeHtml(d.meaning || "—")}</span>
+                <button type="button" class="vocab-detail-btn" data-toggle-key="${escapeHtml(key)}" aria-label="詳細を開く">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </button>
               </div>
             </div>
-            <button type="button" class="vocab-detail-btn" data-toggle-key="${escapeHtml(key)}" aria-label="詳細を開く">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
-            </button>
+            <div class="vocab-row-bottom">
+              <span class="vocab-meaning-line">${escapeHtml(d.meaning || "—")}</span>
+            </div>
           </div>
           <div class="vocab-accordion">
             <div class="acc-top">
@@ -2574,26 +2607,25 @@ function renderVocabList(display = buildVocabDisplayData()) {
       return `
         <article class="vocab-item${isOpen}" data-item-key="${escapeHtml(key)}" data-no="${w.no}">
           <div class="vocab-row">
-            <button type="button" class="vocab-dot-btn" data-cycle-ex="${escapeHtml(ex.exKey)}" aria-label="例文の習熟度を変更（現在: ${levelNames[lv]}）">
-              <span class="dot lv-${lv}"></span>
-            </button>
-            <div class="vocab-left">
-              <div class="vocab-no-row">
+            <div class="vocab-row-top">
+              <div class="vocab-row-top-left">
+                <button type="button" class="vocab-dot-btn" data-cycle-ex="${escapeHtml(ex.exKey)}" aria-label="例文の習熟度を変更（現在: ${levelNames[lv]}）">
+                  <span class="dot lv-${lv}"></span>
+                </button>
+                <span class="vocab-word" style="font-size:0.92rem;font-weight:700;line-height:1.4;">${formatExampleHighlightedHtml(ex.rawEn)}</span>
+              </div>
+              <div class="vocab-row-top-right">
                 <span class="vocab-no">No.${w.no}</span>
-                <span class="vocab-parent-hint">${escapeHtml(w.word)}</span>
-              </div>
-              <span class="vocab-word" style="font-size:0.86rem;font-weight:700;line-height:1.38;">${formatExampleHighlightedHtml(ex.rawEn)}</span>
-            </div>
-            <div class="vocab-right">
-              <div class="vocab-meanings-stack">
-                <span class="vocab-meaning-line">${escapeHtml(ex.ja || "—")}</span>
+                <button type="button" class="vocab-detail-btn" data-toggle-key="${escapeHtml(key)}" aria-label="詳細を開く">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </button>
               </div>
             </div>
-            <button type="button" class="vocab-detail-btn" data-toggle-key="${escapeHtml(key)}" aria-label="詳細を開く">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
-            </button>
+            <div class="vocab-row-bottom">
+              <span class="vocab-meaning-line">${escapeHtml(ex.ja || "—")}</span>
+            </div>
           </div>
           <div class="vocab-accordion">
             <div class="acc-top">
@@ -2618,9 +2650,7 @@ function renderVocabList(display = buildVocabDisplayData()) {
       const exList = examplesMap.get(w.no) || [];
       const derivList = derivativesMap.get(w.no) || [];
       const isOpen = openKeys.has(String(w.no)) ? " open" : "";
-      const meaningsHtml = w.meanings
-        .map((m) => `<span class="vocab-meaning-line">${escapeHtml(m)}</span>`)
-        .join("");
+      const meaningsHtml = `<span class="vocab-meaning-line">${escapeHtml(w.meanings.join(" ／ "))}</span>`;
 
       const examplesHtml = exList.length
         ? `
@@ -2672,24 +2702,26 @@ function renderVocabList(display = buildVocabDisplayData()) {
       return `
         <article class="vocab-item${isOpen}" data-item-key="${w.no}" data-no="${w.no}">
           <div class="vocab-row">
-            <button type="button" class="vocab-dot-btn" data-cycle-no="${w.no}" aria-label="習熟度を変更（現在: ${levelNames[lv]}）" title="タップで習熟度切替（現在: ${levelNames[lv]}）">
-              <span class="dot lv-${lv}"></span>
-            </button>
-            <div class="vocab-left">
-              <div class="vocab-no-row">
-                <span class="vocab-no">No.${w.no}</span>
-                ${w.pos ? `<span class="pos-badge vocab-pos-above">${escapeHtml(w.pos)}</span>` : ""}
+            <div class="vocab-row-top">
+              <div class="vocab-row-top-left">
+                <button type="button" class="vocab-dot-btn" data-cycle-no="${w.no}" aria-label="習熟度を変更（現在: ${levelNames[lv]}）">
+                  <span class="dot lv-${lv}"></span>
+                </button>
+                <span class="vocab-word">${escapeHtml(w.word)}</span>
+                ${w.pos ? `<span class="pos-badge${posBadgeClass(w.pos)}">${escapeHtml(w.pos)}</span>` : ""}
               </div>
-              <span class="vocab-word">${escapeHtml(w.word)}</span>
+              <div class="vocab-row-top-right">
+                <span class="vocab-no">No.${w.no}</span>
+                <button type="button" class="vocab-detail-btn" data-toggle-key="${w.no}" data-toggle-no="${w.no}" aria-label="詳細を開く">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </button>
+              </div>
             </div>
-            <div class="vocab-right">
-              <div class="vocab-meanings-stack">${meaningsHtml}</div>
+            <div class="vocab-row-bottom">
+              ${meaningsHtml}
             </div>
-            <button type="button" class="vocab-detail-btn" data-toggle-key="${w.no}" data-toggle-no="${w.no}" aria-label="詳細を開く">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
-            </button>
           </div>
           <div class="vocab-accordion">
             <div class="acc-top">
@@ -6436,6 +6468,16 @@ function bindEvents() {
   };
   $("#vocabMin")?.addEventListener("change", onVocabRangeChange);
   $("#vocabMax")?.addEventListener("change", onVocabRangeChange);
+
+  $("#btnToggleVocabDrawer")?.addEventListener("click", () => {
+    const drawer = $("#vocabFilterDrawer");
+    const btn = $("#btnToggleVocabDrawer");
+    if (!drawer) return;
+    const willOpen = drawer.classList.contains("hidden");
+    drawer.classList.toggle("hidden", !willOpen);
+    btn?.classList.toggle("active", willOpen);
+    btn?.setAttribute("aria-expanded", String(willOpen));
+  });
 
   $("#btnToggleVocabType")?.addEventListener("click", () => {
     vocabTypeFoldOpen = !vocabTypeFoldOpen;
