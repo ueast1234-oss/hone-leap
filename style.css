@@ -1062,38 +1062,83 @@ body[data-tab="settings"] #btnSettings {
   color: var(--text-main);
 }
 
-/* ホーム画面上部：スクロール連動のミニマルバー（左：単語帳切替 ／ 右：設定） */
-.home-top-bar {
+/* 各トップ階層ビュー先頭の非固定中央タイトルヘッダー（背景帯・すりガラス・影なし） */
+.view-top-header {
+  position: static;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 2px 10px;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  border: none;
+  grid-column: 1 / -1;
+}
+.view-top-left {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 2px 10px;
-  grid-column: 1 / -1;
+  justify-content: flex-start;
+  min-width: 0;
+}
+.view-top-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.view-top-title {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-indent: 0.04em;
+  color: var(--text-main);
+  text-align: center;
+  white-space: nowrap;
+}
+.view-top-title.is-brand {
+  font-size: 1.2rem;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
 }
 .home-book-trigger {
   border: none;
   background: transparent;
   color: var(--text-main);
-  padding: 6px 4px;
+  padding: 6px 2px;
   min-height: 44px;
+  max-width: 100%;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 1.2rem;
-  font-weight: 800;
+  gap: 4px;
+  font-size: 0.92rem;
+  font-weight: 700;
   letter-spacing: -0.01em;
   font-family: inherit;
   cursor: pointer;
+  overflow: hidden;
   transition: transform 0.12s ease, opacity 0.12s ease;
+}
+.home-book-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 .home-book-trigger:active {
   transform: scale(0.96);
   opacity: 0.7;
 }
 .home-book-caret {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--text-sub);
-  margin-top: 2px;
+  margin-top: 1px;
+  flex-shrink: 0;
 }
 .home-settings-btn {
   border: none;

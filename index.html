@@ -453,18 +453,23 @@
 
     <!-- ==================== 1. ホーム画面 ==================== -->
     <section id="view-home" class="view active">
-      <div class="home-top-bar">
-        <button id="btnOpenBookSheet" class="home-book-trigger" type="button" aria-haspopup="dialog" aria-controls="bookSheetBackdrop">
-          <span id="homeBookTitleText">英単語LEAP</span>
-          <span class="home-book-caret" aria-hidden="true">▾</span>
-        </button>
-        <button id="btnHomeSettings" class="home-settings-btn" type="button" aria-label="設定">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
-            <circle cx="12" cy="12" r="3"></circle>
-          </svg>
-        </button>
-      </div>
+      <header class="view-top-header home-top-bar">
+        <div class="view-top-left">
+          <button id="btnOpenBookSheet" class="home-book-trigger" type="button" aria-haspopup="dialog" aria-controls="bookSheetBackdrop">
+            <span id="homeBookTitleText" class="home-book-name">英単語LEAP</span>
+            <span class="home-book-caret" aria-hidden="true">▾</span>
+          </button>
+        </div>
+        <h1 class="view-top-title is-brand">HONE</h1>
+        <div class="view-top-right">
+          <button id="btnHomeSettings" class="home-settings-btn" type="button" aria-label="設定">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+          </button>
+        </div>
+      </header>
 
       <div class="glass-card hero-card">
         <div class="hero-head">
@@ -541,6 +546,12 @@
 
     <!-- ==================== 2. 単語帳画面 ==================== -->
     <section id="view-vocab" class="view">
+      <header class="view-top-header">
+        <div class="view-top-left"></div>
+        <h1 class="view-top-title">単語帳</h1>
+        <div class="view-top-right"></div>
+      </header>
+
       <div class="glass-card filter-card">
         <div class="filter-top-row">
           <div class="range-inputs">
@@ -650,10 +661,12 @@
     <section id="view-study" class="view">
       <!-- ステップ1：モード選択画面（フラッシュカード → リスニング → 確認テスト → 筆記テスト） -->
       <div id="studyPickerPanel" class="study-picker">
-        <div class="tab-page-head">
-          <h2 class="tab-page-title">学習</h2>
-          <p class="study-picker-lead">学習モードを選んでください</p>
-        </div>
+        <header class="view-top-header">
+          <div class="view-top-left"></div>
+          <h1 class="view-top-title">学習</h1>
+          <div class="view-top-right"></div>
+        </header>
+        <p class="study-picker-lead" style="grid-column:1/-1;text-align:center;margin:0 0 4px;">学習モードを選んでください</p>
 
         <button class="glass-card mode-pick-card" type="button" data-pick-mode="flashcard">
           <div class="mode-pick-icon" aria-hidden="true">
@@ -1094,10 +1107,12 @@
     <section id="view-battle" class="view">
       <!-- ステップ1：選択カード画面 -->
       <div id="battlePickerPanel" class="study-picker">
-        <div class="tab-page-head">
-          <h2 class="tab-page-title">フレンド</h2>
-          <p class="study-picker-lead">対戦やフレンドとの進捗共有ができます</p>
-        </div>
+        <header class="view-top-header">
+          <div class="view-top-left"></div>
+          <h1 class="view-top-title">フレンド</h1>
+          <div class="view-top-right"></div>
+        </header>
+        <p class="study-picker-lead" style="grid-column:1/-1;text-align:center;margin:0 0 4px;">対戦やフレンドとの進捗共有ができます</p>
 
         <button class="glass-card mode-pick-card" type="button" data-pick-battle="match">
           <div class="mode-pick-icon" aria-hidden="true">
@@ -1363,9 +1378,11 @@
 
     <!-- ==================== 5. 記録画面 ==================== -->
     <section id="view-progress" class="view">
-      <div class="tab-page-head">
-        <h2 class="tab-page-title">記録</h2>
-      </div>
+      <header class="view-top-header">
+        <div class="view-top-left"></div>
+        <h1 class="view-top-title">記録</h1>
+        <div class="view-top-right"></div>
+      </header>
       <div class="progress-donuts-grid">
       <div class="glass-card hero-card">
         <div class="hero-head">
@@ -1519,7 +1536,7 @@
         </button>
         <button id="btnOpenWhatsNew" class="sub-btn full-btn" type="button" style="display:flex;align-items:center;justify-content:space-between;">
           <span>更新履歴</span>
-          <span id="settingsAppVersionLabel" class="sub-label">v1.8.2</span>
+          <span id="settingsAppVersionLabel" class="sub-label">v1.8.3</span>
         </button>
       </div>
 

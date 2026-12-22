@@ -49,9 +49,17 @@ const STORAGE_KEYS = {
   LAST_SEEN_VERSION: "hone_last_seen_version"
 };
 
-const APP_VERSION = "1.8.2";
+const APP_VERSION = "1.8.3";
 
 const RELEASE_NOTES = [
+  {
+    version: "1.8.3",
+    date: "2026-12-22",
+    items: [
+      "ホーム・単語帳・学習・フレンド・記録の各トップ画面先頭に、スクロール連動の非固定・中央タイトルヘッダー（背景帯・影なし）を統一配置しました",
+      "ホーム上部は「左：単語帳切替（長い場合は省略）／中央：HONE／右：設定ボタン」を3列グリッドで厳密に中央揃えにしました"
+    ]
+  },
   {
     version: "1.8.2",
     date: "2026-12-22",
