@@ -449,9 +449,107 @@ body[data-tab="settings"] #btnSettings {
   pointer-events: none;
 }
 
-/* ホーム画面：昨日の復習タイル */
-.home-yesterday-tile {
-  border: 1.5px solid var(--accent);
+/* ホーム画面：囲まないオープンヒーロー ＋ 単一グループリストアクション */
+.home-hero-open {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 4px 4px 10px;
+}
+.home-hero-open .home-chart-tabs {
+  background: rgba(118, 118, 128, 0.1);
+  border: none;
+  padding: 3px;
+  gap: 3px;
+}
+[data-theme="night-charcoal"] .home-hero-open .home-chart-tabs {
+  background: rgba(118, 118, 128, 0.22);
+}
+.home-hero-open .home-chart-tab.active {
+  box-shadow: none;
+}
+.home-hero-open .legend-item .dot {
+  box-shadow: none;
+}
+.home-stats-inline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  margin-top: 14px;
+  padding: 4px 0;
+}
+.home-stat-col {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.home-stat-col strong {
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+.home-stat-divider {
+  width: 0.5px;
+  height: 30px;
+  background: var(--separator);
+  flex-shrink: 0;
+}
+.home-action-list {
+  display: flex !important;
+  flex-direction: column;
+  gap: 0 !important;
+  margin-top: 14px;
+  background: var(--glass-bg);
+  border-radius: 14px;
+  overflow: hidden;
+  border: none;
+  box-shadow: none;
+}
+.home-action-row {
+  position: relative;
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 15px 16px;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  color: var(--text-main);
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.home-action-row:active {
+  transform: none !important;
+  background: var(--chip-bg);
+}
+@media (hover: hover) {
+  .home-action-row:hover {
+    transform: none !important;
+    background: var(--chip-bg);
+  }
+}
+.home-action-row:not(.hidden) ~ .home-action-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 0.5px;
+  background: var(--separator);
+}
+.home-yesterday-row .tile-title {
+  color: var(--accent-strong);
+}
+[data-theme="night-charcoal"] .home-yesterday-row .tile-title {
+  color: var(--accent);
 }
 .home-yesterday-left {
   display: flex;
@@ -1920,13 +2018,12 @@ body.kbd-hidden .qwerty-board {
     gap: 18px;
     align-items: start;
   }
-  #view-home > .action-grid { margin-top: 0; grid-template-columns: 1fr; gap: 14px; }
-  #view-home > .calendar-card { grid-column: 1 / -1; margin-top: 0; }
-  .action-tile {
-    padding: 22px 24px;
-    min-height: 66px;
+  #view-home > .action-grid { margin-top: 0; }
+  .home-action-row {
+    padding: 18px 20px;
+    min-height: 58px;
   }
-  .action-tile .tile-title { font-size: 1.04rem; }
+  .home-action-row .tile-title { font-size: 1.02rem; }
 
   /* 学習・フレンドのモード選択カードを2列グリッドで見やすく */
   .study-picker,

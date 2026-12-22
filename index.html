@@ -466,7 +466,7 @@
         </button>
       </div>
 
-      <div class="glass-card hero-card">
+      <div class="home-hero-open">
         <div class="hero-head">
           <div>
             <span id="homeUserGreeting" class="sub-label">今日の学習</span>
@@ -500,41 +500,42 @@
         </div>
         <div id="homeLegend" class="legend-row"></div>
 
-        <div class="stats-mini-grid">
-          <div class="stat-pill">
+        <div class="home-stats-inline">
+          <div class="home-stat-col">
             <span class="sub-label">今日の学習</span>
             <strong id="homeTodayCount">0 語</strong>
           </div>
-          <div class="stat-pill">
+          <div class="home-stat-divider" aria-hidden="true"></div>
+          <div class="home-stat-col">
             <span class="sub-label">連続学習</span>
             <strong id="homeStreakDays">0 日</strong>
           </div>
         </div>
       </div>
 
-      <div class="action-grid">
-        <button id="homeYesterdayBtn" class="glass-card action-tile home-yesterday-tile hidden" type="button">
-          <div class="home-yesterday-left">
+      <div class="action-grid home-action-list">
+        <button id="homeYesterdayBtn" class="action-tile home-action-row home-yesterday-row hidden" type="button">
+          <span class="home-yesterday-left">
             <span class="tile-title">昨日の復習</span>
             <span id="homeYesterdayCount" class="range-pill">0 語</span>
-          </div>
-          <span class="mode-pick-arrow" aria-hidden="true">›</span>
+          </span>
+          <span class="ios-row-chevron" aria-hidden="true">›</span>
         </button>
-        <button class="glass-card action-tile" type="button" data-jump="study" data-mode="flashcard">
+        <button class="action-tile home-action-row" type="button" data-jump="study" data-mode="flashcard">
           <span class="tile-title">フラッシュカード</span>
-          <span class="mode-pick-arrow" aria-hidden="true">›</span>
+          <span class="ios-row-chevron" aria-hidden="true">›</span>
         </button>
-        <button class="glass-card action-tile" type="button" data-jump="study" data-mode="quiz">
+        <button class="action-tile home-action-row" type="button" data-jump="study" data-mode="quiz">
           <span class="tile-title">確認テスト</span>
-          <span class="mode-pick-arrow" aria-hidden="true">›</span>
+          <span class="ios-row-chevron" aria-hidden="true">›</span>
         </button>
-        <button class="glass-card action-tile" type="button" data-jump="vocab" data-filter="weak">
+        <button class="action-tile home-action-row" type="button" data-jump="vocab" data-filter="weak">
           <span class="tile-title">苦手な単語を復習</span>
-          <span class="mode-pick-arrow" aria-hidden="true">›</span>
+          <span class="ios-row-chevron" aria-hidden="true">›</span>
         </button>
-        <button class="glass-card action-tile" type="button" data-jump="vocab" data-filter="all">
+        <button class="action-tile home-action-row" type="button" data-jump="vocab" data-filter="all">
           <span class="tile-title">単語帳を開く</span>
-          <span class="mode-pick-arrow" aria-hidden="true">›</span>
+          <span class="ios-row-chevron" aria-hidden="true">›</span>
         </button>
       </div>
     </section>
