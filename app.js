@@ -49,9 +49,17 @@ const STORAGE_KEYS = {
   LAST_SEEN_VERSION: "hone_last_seen_version"
 };
 
-const APP_VERSION = "1.8.1";
+const APP_VERSION = "1.8.2";
 
 const RELEASE_NOTES = [
+  {
+    version: "1.8.2",
+    date: "2026-12-22",
+    items: [
+      "上部余白の二重適用を解消しました（トップ階層はセーフエリア＋12px、ヘッダーあり2階層目はセーフエリア＋6pxに整理し、ノッチなし端末でも自然に収まるように調整）",
+      "単語帳の上部を元のフィルターカード構成（範囲入力・件数バッジ・習熟度チップ・折りたたみ「絞り込み」・折りたたみ「リスニング」）に戻しました（単語の縦積み＋意味の段分け・赤シートはそのまま維持）"
+    ]
+  },
   {
     version: "1.8.1",
     date: "2026-12-22",

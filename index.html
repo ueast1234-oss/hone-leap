@@ -541,28 +541,18 @@
 
     <!-- ==================== 2. 単語帳画面 ==================== -->
     <section id="view-vocab" class="view">
-      <div class="vocab-top-controls">
-        <!-- 1行目：タイトル ＋ 絞り込み開閉 -->
-        <div class="vocab-head-row">
-          <h2 class="tab-page-title" style="margin:0;">単語帳</h2>
-          <div class="vocab-head-actions">
-            <button id="btnToggleVocabDrawer" class="vocab-filter-trigger" type="button" aria-expanded="false">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
-              </svg>
-              <span>絞り込み</span>
-            </button>
+      <div class="glass-card filter-card">
+        <div class="filter-top-row">
+          <div class="range-inputs">
+            <span class="filter-label">範囲</span>
+            <input type="number" id="vocabMin" class="num-input" min="1" value="1" />
+            <span>〜</span>
+            <input type="number" id="vocabMax" class="num-input" min="1" value="100" />
           </div>
+          <span id="vocabCountBadge" class="range-pill">0語</span>
         </div>
 
-        <!-- 2行目：現在範囲・件数の控えめ表示 -->
-        <div class="vocab-meta-row">
-          <span id="vocabRangeSummary" class="vocab-range-sub">1〜100・0語</span>
-          <span id="vocabCountBadge" class="hidden">0語</span>
-        </div>
-
-        <!-- 3行目：習熟度チップ（枠線なし横スクロール1行） -->
-        <div id="vocabLevelFilter" class="level-chips vocab-level-scroll" role="group" aria-label="習熟度フィルタ">
+        <div id="vocabLevelFilter" class="level-chips" role="group" aria-label="習熟度フィルタ">
           <button class="level-chip active" type="button" data-level="all">すべて</button>
           <button class="level-chip" type="button" data-level="0">未学習</button>
           <button class="level-chip" type="button" data-level="1">苦手</button>
@@ -570,40 +560,64 @@
           <button class="level-chip" type="button" data-level="3">定着</button>
         </div>
 
-        <!-- 折りたたみドロワー：範囲・検索・種別・リスニング設定 -->
-        <div id="vocabFilterDrawer" class="glass-card vocab-filter-drawer hidden">
-          <div class="filter-top-row">
-            <span class="filter-label">表示範囲</span>
-            <div class="range-inputs">
-              <input type="number" id="vocabMin" class="num-input" min="1" value="1" />
-              <span>〜</span>
-              <input type="number" id="vocabMax" class="num-input" min="1" value="100" />
+        <!-- 折りたたみ①：絞り込み（単語検索・派生語など・リスニングの上） -->
+        <div id="vocabTypeFold" class="vocab-fold-box">
+          <button id="btnToggleVocabType" class="vocab-fold-head" type="button" aria-expanded="false">
+            <span class="vocab-fold-title">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+              </svg>
+              <span>絞り込み</span>
+            </span>
+            <span class="vocab-fold-right">
+              <span id="vocabTypeSummary" class="range-pill">見出し語</span>
+              <svg class="vocab-fold-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </span>
+          </button>
+          <div id="vocabTypeBody" class="vocab-fold-body hidden">
+            <div class="vocab-search-wrap">
+              <input
+                type="text"
+                id="vocabSearchInput"
+                class="text-input vocab-search-input"
+                placeholder="単語名・意味で検索（全範囲）"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+              />
+              <button id="btnClearVocabSearch" class="vocab-search-clear hidden" type="button" aria-label="検索をクリア">×</button>
+            </div>
+            <div id="vocabTypeChips" class="vocab-type-grid" role="group" aria-label="絞り込みの種類">
+              <button class="vtype-chip active" type="button" data-vtype="main">見出し語</button>
+              <button class="vtype-chip" type="button" data-vtype="deriv">派生語</button>
+              <button class="vtype-chip" type="button" data-vtype="antonym">対義語・類義語</button>
+              <button class="vtype-chip" type="button" data-vtype="idiom">熟語・関連語</button>
+              <button class="vtype-chip" type="button" data-vtype="all-deriv">派生・関連すべて</button>
+              <button class="vtype-chip" type="button" data-vtype="example">例文</button>
             </div>
           </div>
+        </div>
 
-          <div class="vocab-search-wrap">
-            <input
-              type="text"
-              id="vocabSearchInput"
-              class="text-input vocab-search-input"
-              placeholder="単語名・意味で検索（全範囲）"
-              autocomplete="off"
-              autocapitalize="none"
-              spellcheck="false"
-            />
-            <button id="btnClearVocabSearch" class="vocab-search-clear hidden" type="button" aria-label="検索をクリア">×</button>
-          </div>
-
-          <div id="vocabTypeChips" class="vocab-type-grid" role="group" aria-label="絞り込みの種類">
-            <button class="vtype-chip active" type="button" data-vtype="main">見出し語</button>
-            <button class="vtype-chip" type="button" data-vtype="deriv">派生語</button>
-            <button class="vtype-chip" type="button" data-vtype="antonym">対義語・類義語</button>
-            <button class="vtype-chip" type="button" data-vtype="idiom">熟語・関連語</button>
-            <button class="vtype-chip" type="button" data-vtype="all-deriv">派生・関連すべて</button>
-            <button class="vtype-chip" type="button" data-vtype="example">例文</button>
-          </div>
-
-          <div id="vocabListenFold" class="vocab-listen-section">
+        <!-- 折りたたみ②：リスニング設定＆再生 -->
+        <div id="vocabListenFold" class="vocab-fold-box">
+          <button id="btnToggleVocabListen" class="vocab-fold-head" type="button" aria-expanded="false">
+            <span class="vocab-fold-title">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              </svg>
+              <span>リスニング</span>
+            </span>
+            <span class="vocab-fold-right">
+              <span id="vocabListenSummary" class="range-pill">1.0x ・ 1.4秒</span>
+              <svg class="vocab-fold-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </span>
+          </button>
+          <div id="vocabListenBody" class="vocab-fold-body hidden">
             <div class="vocab-listen-opts">
               <label class="filter-label" for="vocabListenSpeed">速度</label>
               <select id="vocabListenSpeed" class="select-input">
@@ -1505,7 +1519,7 @@
         </button>
         <button id="btnOpenWhatsNew" class="sub-btn full-btn" type="button" style="display:flex;align-items:center;justify-content:space-between;">
           <span>更新履歴</span>
-          <span id="settingsAppVersionLabel" class="sub-label">v1.8.1</span>
+          <span id="settingsAppVersionLabel" class="sub-label">v1.8.2</span>
         </button>
       </div>
 

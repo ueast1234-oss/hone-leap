@@ -142,7 +142,7 @@ button, a, input, select, textarea {
   align-items: center;
   justify-content: center;
   gap: 14px;
-  padding: calc(env(safe-area-inset-top, 0px) + 40px) 20px 20px;
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 20px 20px;
   background: var(--bg-gradient);
   overflow-y: auto;
   transition: opacity 0.28s ease;
@@ -438,7 +438,7 @@ button, a, input, select, textarea {
   max-width: var(--max-w);
   margin: 0 auto;
   min-height: 100dvh;
-  padding: 12px 14px calc(var(--nav-h) + 124px);
+  padding: env(safe-area-inset-top, 0px) 14px calc(var(--nav-h) + 124px);
   transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1), border-radius 260ms cubic-bezier(0.32, 0.72, 0, 1);
   transform-origin: center top;
 }
@@ -448,12 +448,15 @@ body.sheet-open .app-shell {
   overflow: hidden;
 }
 
-/* 全タブのトップ階層ではヘッダー帯を廃止し、2階層目のみ表示（iPhone上端余白 +40px を一律確保） */
+/* 全タブのトップ階層ではヘッダー帯を廃止し、2階層目のみ表示（上部余白の二重適用を防止） */
 body:not(.subpage-header-visible) .app-header {
   display: none;
 }
-body:not(.subpage-header-visible) .app-shell {
-  padding-top: calc(env(safe-area-inset-top, 0px) + 40px);
+body:not(.subpage-header-visible) .view {
+  padding-top: 12px;
+}
+body.subpage-header-visible .view {
+  padding-top: 0;
 }
 /* 設定画面内では右上の歯車アイコンを必ず非表示 */
 body[data-tab="settings"] #btnSettings {
@@ -1064,7 +1067,7 @@ body[data-tab="settings"] #btnSettings {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: calc(env(safe-area-inset-top, 0px) + 4px) 2px 12px;
+  padding: 0 2px 10px;
   grid-column: 1 / -1;
 }
 .home-book-trigger {
@@ -1119,7 +1122,7 @@ body[data-tab="settings"] #btnSettings {
   align-items: center;
   justify-content: space-between;
   margin: 0 -14px;
-  padding: calc(env(safe-area-inset-top, 0px) + 40px) 18px 10px;
+  padding: 6px 18px 10px;
   background: var(--header-bg);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -2107,7 +2110,7 @@ body[data-tab="settings"] #btnSettings {
   flex-direction: column;
   justify-content: space-between;
   gap: 12px;
-  padding: calc(env(safe-area-inset-top, 0px) + 40px) 18px max(22px, env(safe-area-inset-bottom));
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 18px max(22px, env(safe-area-inset-bottom));
   background: var(--bg-gradient);
 }
 .listen-top,
@@ -2287,8 +2290,8 @@ body.kbd-hidden .qwerty-board {
     --nav-h: 64px;
   }
 
-  .app-shell { padding: 18px 32px calc(var(--nav-h) + 96px); }
-  .app-header { padding: 8px 6px 16px; }
+  .app-shell { padding: env(safe-area-inset-top, 0px) 32px calc(var(--nav-h) + 96px); }
+  .app-header { margin: 0 -32px; padding: 8px 32px 12px; }
   .app-title { font-size: 1.4rem; }
 
   #view-home.active {
@@ -3364,7 +3367,7 @@ body.study-locked .app-shell {
    ========================================================= */
 .onboarding-overlay {
   z-index: 175;
-  padding: calc(env(safe-area-inset-top, 0px) + 40px) 14px max(18px, env(safe-area-inset-bottom));
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 14px max(18px, env(safe-area-inset-bottom));
 }
 
 .onboarding-shell {
