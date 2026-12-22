@@ -49,9 +49,18 @@ const STORAGE_KEYS = {
   LAST_SEEN_VERSION: "hone_last_seen_version"
 };
 
-const APP_VERSION = "1.7.4";
+const APP_VERSION = "1.7.5";
 
 const RELEASE_NOTES = [
+  {
+    version: "1.7.5",
+    date: "2026-12-22",
+    items: [
+      "ライトテーマの配色を刷新し、アプリ背景を純白（#FFFFFF）・カードやリストを薄グレー（#F2F2F7）に反転してすっきり見やすくしました",
+      "ホーム画面のドーナツグラフ・凡例・学習統計を白背景へ直接配置し、下部4アクションを1つのグループリストにまとめました",
+      "全画面の上部にステータスバーとの干渉を防ぐ余白を一律確保し、ヘッダー背景も完全不透明に統一しました"
+    ]
+  },
   {
     version: "1.7.4",
     date: "2026-12-22",
@@ -105,10 +114,10 @@ const SYNTHETIC_EMAIL_DOMAINS = [
 ];
 
 const THEME_COLORS = {
-  "mist": "#f2f2f7",
+  "mist": "#ffffff",
   "night-charcoal": "#000000",
-  "sage-mist": "#f2f2f7",
-  "dusty-rose": "#f2f2f7"
+  "sage-mist": "#ffffff",
+  "dusty-rose": "#ffffff"
 };
 
 const VIEW_TITLES = {
