@@ -558,7 +558,13 @@ body[data-tab="settings"] #btnSettings {
 .ios-row-right {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-width: 0;
+}
+.ios-inline-btn {
+  font-size: 0.84rem;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .ios-row-chevron {
   font-size: 1.15rem;
@@ -592,10 +598,12 @@ body[data-tab="settings"] #btnSettings {
 .ios-select-chevron {
   position: absolute;
   right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
   pointer-events: none;
-  font-size: 0.78rem;
   color: var(--text-sub);
   opacity: 0.72;
+  display: block;
 }
 
 /* iOS標準トグルスイッチ（ON色 = テーマアクセント） */
@@ -740,8 +748,11 @@ body[data-tab="settings"] #btnSettings {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: calc(env(safe-area-inset-top, 0px) + 6px) 4px 10px;
+  margin: 0 -14px;
+  padding: calc(env(safe-area-inset-top, 0px) + 6px) 18px 10px;
   background: var(--bg-gradient);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 .app-title {
   margin: 0;

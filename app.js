@@ -49,9 +49,17 @@ const STORAGE_KEYS = {
   LAST_SEEN_VERSION: "hone_last_seen_version"
 };
 
-const APP_VERSION = "1.7.3";
+const APP_VERSION = "1.7.4";
 
 const RELEASE_NOTES = [
+  {
+    version: "1.7.4",
+    date: "2026-12-22",
+    items: [
+      "画面上端のすりガラスぼかしを撤去し、トップ階層・設定ヘッダーともにくっきり表示されるように改善しました",
+      "設定画面のプルダウン矢印を単色細線のSVGアイコンへ変更し、アカウント欄「変更」ボタンの折り返しを修正しました"
+    ]
+  },
   {
     version: "1.7.3",
     date: "2026-12-22",
