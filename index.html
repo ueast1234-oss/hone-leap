@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" id="metaThemeColor" content="#edf3f8" />
+  <meta name="theme-color" id="metaThemeColor" content="#f2f2f7" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>HONE - 英単語学習</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./assets/icon-192.png?v=2" />
@@ -453,20 +453,26 @@
 
     <!-- ==================== 1. ホーム画面 ==================== -->
     <section id="view-home" class="view active">
-      <div class="glass-card hero-card">
-        <div id="homeBookBar" class="home-book-bar">
-          <div class="home-book-select-wrap">
-            <span class="filter-label">単語帳</span>
-            <select id="homeBookSelect" class="select-input home-book-select" aria-label="単語帳を選択"></select>
-          </div>
-          <span id="homeBookWordCount" class="range-pill">全 0 語</span>
-        </div>
+      <div class="home-top-bar">
+        <button id="btnOpenBookSheet" class="home-book-trigger" type="button" aria-haspopup="dialog" aria-controls="bookSheetBackdrop">
+          <span id="homeBookTitleText">英単語LEAP</span>
+          <span class="home-book-caret" aria-hidden="true">▾</span>
+        </button>
+        <button id="btnHomeSettings" class="home-settings-btn" type="button" aria-label="設定">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+      </div>
 
+      <div class="glass-card hero-card">
         <div class="hero-head">
           <div>
             <span id="homeUserGreeting" class="sub-label">今日の学習</span>
             <h2 class="section-heading" style="margin:2px 0 0;">目標範囲の定着度</h2>
           </div>
+          <span id="homeBookWordCount" class="range-pill">全 0 語</span>
         </div>
 
         <div class="home-goal-bar">
@@ -1545,7 +1551,21 @@
         <textarea id="fbMessage" class="text-input" rows="3" placeholder="内容を入力してください"></textarea>
         <button id="btnSendFeedback" class="primary-btn full-btn" type="button">送信する</button>
       </div>
+
+      <footer class="settings-app-footer">HONE</footer>
     </section>
+  </div>
+
+  <!-- ==================== 単語帳切替ボトムシート（iOS風） ==================== -->
+  <div id="bookSheetBackdrop" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-label="単語帳を切り替え">
+    <div id="bookSheet" class="bottom-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h3 class="sheet-title">単語帳を切り替え</h3>
+        <button id="btnCloseBookSheet" class="text-btn" type="button">閉じる</button>
+      </div>
+      <div id="bookSheetList" class="sheet-book-list"></div>
+    </div>
   </div>
 
   <!-- ==================== 赤シート切替バー（左：赤シート ／ 英語列の下・日本語列の下に大きめトグル） ==================== -->

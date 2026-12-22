@@ -71,10 +71,10 @@ const SYNTHETIC_EMAIL_DOMAINS = [
 ];
 
 const THEME_COLORS = {
-  "mist": "#edf3f8",
-  "night-charcoal": "#1e2229",
-  "sage-mist": "#eff5f2",
-  "dusty-rose": "#f9f1f4"
+  "mist": "#f2f2f7",
+  "night-charcoal": "#000000",
+  "sage-mist": "#f2f2f7",
+  "dusty-rose": "#f2f2f7"
 };
 
 const VIEW_TITLES = {
@@ -1542,8 +1542,69 @@ function updateBackButtonVisibility() {
   backBtn.classList.toggle("is-hidden", !showBack);
 }
 
+const tabScrollPositions = {};
+let uiAudioCtx = null;
+
+function playUiSound(kind = "tap") {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!uiAudioCtx) uiAudioCtx = new AudioCtx();
+    if (uiAudioCtx.state === "suspended") uiAudioCtx.resume().catch(() => {});
+    const now = uiAudioCtx.currentTime;
+    const osc = uiAudioCtx.createOscillator();
+    const gain = uiAudioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(uiAudioCtx.destination);
+
+    if (kind === "ok") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.exponentialRampToValueAtTime(990, now + 0.09);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    } else if (kind === "ng") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(170, now + 0.12);
+      gain.gain.setValueAtTime(0.055, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    } else if (kind === "flip") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(640, now + 0.045);
+      gain.gain.setValueAtTime(0.035, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    } else {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(580, now);
+      gain.gain.setValueAtTime(0.03, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+      osc.start(now);
+      osc.stop(now + 0.06);
+    }
+  } catch (_) {}
+}
+
+function triggerIosSlideIn(el) {
+  if (!el) return;
+  el.classList.remove("ios-slide-in");
+  void el.offsetWidth;
+  el.classList.add("ios-slide-in");
+}
+
 function switchTab(tabName) {
+  if (activeTab) {
+    tabScrollPositions[activeTab] = window.scrollY || document.documentElement.scrollTop || 0;
+  }
   activeTab = tabName;
+  document.body.setAttribute("data-tab", tabName);
   $$(".view").forEach((v) => v.classList.remove("active"));
   const viewEl = $(`#view-${tabName}`);
   if (viewEl) viewEl.classList.add("active");
@@ -1553,7 +1614,7 @@ function switchTab(tabName) {
   });
 
   const titleEl = $("#headerTitle");
-  if (titleEl) titleEl.textContent = VIEW_TITLES[tabName] || "HONE";
+  if (titleEl) titleEl.textContent = VIEW_TITLES[tabName] || "";
 
   const redBar = $("#floatingRedBar");
   if (redBar) redBar.classList.toggle("hidden", tabName !== "vocab");
@@ -1566,6 +1627,8 @@ function switchTab(tabName) {
   else if (tabName === "settings") renderSettingsView();
 
   updateBackButtonVisibility();
+  const savedY = tabScrollPositions[tabName] || 0;
+  requestAnimationFrame(() => window.scrollTo(0, savedY));
 }
 
 /* =========================================================
@@ -1585,19 +1648,49 @@ function getCurrentBookParts() {
   return parts;
 }
 
+function openBookSheet() {
+  renderBookSwitcher();
+  $("#bookSheetBackdrop")?.classList.remove("hidden");
+  document.body.classList.add("sheet-open");
+}
+
+function closeBookSheet() {
+  $("#bookSheetBackdrop")?.classList.add("hidden");
+  document.body.classList.remove("sheet-open");
+}
+
 function renderBookSwitcher() {
-  const sel = $("#homeBookSelect");
-  const countEl = $("#homeBookWordCount");
-  if (sel) {
-    const prevVal = sel.value;
-    sel.innerHTML = booksCatalog
-      .map((b) => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.title)}</option>`)
-      .join("");
-    sel.value = currentBookId;
-    if (!sel.value && booksCatalog[0]) sel.value = booksCatalog[0].id;
+  const book = getCurrentBookMeta();
+  const titleEl = $("#homeBookTitleText");
+  if (titleEl && book) {
+    titleEl.textContent = book.title || "英単語LEAP";
   }
+  const countEl = $("#homeBookWordCount");
   if (countEl) {
     countEl.textContent = `全 ${wordsData.length.toLocaleString()} 語`;
+  }
+  const sheetList = $("#bookSheetList");
+  if (sheetList) {
+    sheetList.innerHTML = booksCatalog
+      .map((b) => {
+        const isActive = b.id === currentBookId;
+        return `
+          <button type="button" class="sheet-book-item${isActive ? " active" : ""}" data-sheet-book="${escapeHtml(b.id)}">
+            <span>${escapeHtml(b.title)}</span>
+            ${isActive ? '<span class="sheet-book-check" aria-hidden="true">✓</span>' : ""}
+          </button>
+        `;
+      })
+      .join("");
+    sheetList.querySelectorAll("[data-sheet-book]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextId = btn.dataset.sheetBook;
+        closeBookSheet();
+        if (nextId && nextId !== currentBookId) {
+          switchBook(nextId);
+        }
+      });
+    });
   }
 }
 
@@ -2741,6 +2834,7 @@ function openStudySetupForMode(mode) {
   $("#paperStage")?.classList.add("hidden");
   $("#studyPickerPanel")?.classList.add("hidden");
   $("#studySetupPanel")?.classList.remove("hidden");
+  triggerIosSlideIn($("#studySetupPanel"));
   setStudyModeTab(mode);
   updateBackButtonVisibility();
 }
@@ -3781,6 +3875,7 @@ function evaluateSpellSubmission() {
   spellJudged = true;
   const fullNormalized = (spellFirstChar + spellTypedRest).replace(/[^a-zA-Z]/g, "").toLowerCase();
   const isCorrect = spellAcceptedNormalized.includes(fullNormalized);
+  playUiSound(isCorrect ? "ok" : "ng");
   const derivKey = quizFormat === "derivative-type" ? (item._derivKey || item._deriv?.dKey || "") : "";
   const exKey = quizFormat === "example-type" ? (item._exKey || item._ex?.exKey || "") : "";
   const streakInfo = applyQuizResultToMastery(item.no, isCorrect, derivKey, exKey);
@@ -4153,6 +4248,7 @@ function openBattleSubPanel(panelType) {
   $("#battlePickerPanel")?.classList.add("hidden");
   $("#battleMatchPanel")?.classList.toggle("hidden", panelType !== "match");
   $("#battleFriendPanel")?.classList.toggle("hidden", panelType !== "friends");
+  triggerIosSlideIn(panelType === "match" ? $("#battleMatchPanel") : $("#battleFriendPanel"));
   const titleEl = $("#headerTitle");
   if (titleEl) titleEl.textContent = panelType === "match" ? "リアルタイム対戦" : "フレンド一覧";
   updateSyncUi();
@@ -5169,6 +5265,7 @@ async function submitBattleSpelling(timedOut = false) {
 
   const fullNormalized = (battleSpellFirstChar + battleSpellTypedRest).replace(/[^a-zA-Z]/g, "").toLowerCase();
   const isCorrect = !timedOut && battleSpellAccepted.includes(fullNormalized);
+  playUiSound(isCorrect ? "ok" : "ng");
   const pid = myPlayerId();
   let bonus = 0;
 
@@ -6035,11 +6132,13 @@ function bindEvents() {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
-  // ホーム画面の単語帳切替・グラフ対象切替・目標範囲変更・クイックアクション・記録画面のカレンダー操作
-  $("#homeBookSelect")?.addEventListener("change", (e) => {
-    const nextId = e.target.value;
-    if (nextId) switchBook(nextId);
+  // ホーム画面の単語帳切替ボトムシート・設定ボタン・グラフ対象切替・目標範囲変更・クイックアクション
+  $("#btnOpenBookSheet")?.addEventListener("click", openBookSheet);
+  $("#btnCloseBookSheet")?.addEventListener("click", closeBookSheet);
+  $("#bookSheetBackdrop")?.addEventListener("click", (e) => {
+    if (e.target === $("#bookSheetBackdrop")) closeBookSheet();
   });
+  $("#btnHomeSettings")?.addEventListener("click", () => switchTab("settings"));
 
   $$("#homeChartTabs [data-home-chart]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -6483,6 +6582,7 @@ function bindEvents() {
       } else {
         setWordLevel(item.no, lv);
       }
+      playUiSound("rate");
       const dotFront = $("#fcDotFront");
       if (dotFront) dotFront.className = `dot lv-${lv}`;
       $$("#fcBack [data-rate]").forEach((b) => {
@@ -6822,6 +6922,7 @@ function initApp() {
     $("#quizShowFirstSelect").value = prefs.showFirstChar === false ? "hide" : "show";
   }
 
+  document.body.setAttribute("data-tab", activeTab || "home");
   bindEvents();
   syncBookFeatureVisibility();
   updateAuthGateOnlineState();
