@@ -44,8 +44,34 @@ const STORAGE_KEYS = {
   CACHE_BOOK_PREFIX: "hone_book_csv_v1_",
   GUEST_MODE: "hone_guest_mode_v1",
   DISMISS_RECOVERY: "hone_dismiss_recovery_v1",
-  ONBOARDING_SEEN: "hone_onboarding_seen_v1"
+  ONBOARDING_SEEN: "hone_onboarding_seen_v1",
+  WRONG_HISTORY: "hone_wrong_history_v1",
+  LAST_SEEN_VERSION: "hone_last_seen_version"
 };
+
+const APP_VERSION = "1.7.3";
+
+const RELEASE_NOTES = [
+  {
+    version: "1.7.3",
+    date: "2026-12-22",
+    items: [
+      "全タブの固定ヘッダー帯を廃止し、ホーム上部は単語帳切替（ボトムシート）と設定アイコンのみのiOSネイティブデザインに刷新しました",
+      "設定画面をiOS標準のグループリスト＆トグルスイッチに統一しました",
+      "テストで間違えた単語を翌日まとめて復習できる「昨日の復習」機能を追加しました",
+      "アップデート内容を自動でお知らせする更新履歴機能を追加しました"
+    ]
+  },
+  {
+    version: "1.7.0",
+    date: "2026-12-16",
+    items: [
+      "確認テスト・リアルタイム対戦で、文字タップ・◀/▶ボタン・矢印キーによる途中カーソル修正と、1文字ごとの色分け判定に対応しました",
+      "待機室からのワンタップ・フレンド招待バナーを追加しました",
+      "『システム英単語』を追加し、単語帳をまたいだ見出し語の習熟度自動同期に対応しました"
+    ]
+  }
+];
 
 const DEFAULT_BOOKS_CATALOG = [
   {
@@ -1540,6 +1566,7 @@ function updateBackButtonVisibility() {
     showBack = !onPicker;
   }
   backBtn.classList.toggle("is-hidden", !showBack);
+  document.body.classList.toggle("subpage-header-visible", showBack);
 }
 
 const tabScrollPositions = {};
@@ -1884,9 +1911,164 @@ function computeHomeGoalStats(goalWords, mode = "all") {
   return { total, lv0, lv1, lv2, lv3, pct };
 }
 
+/* ---------- 前日の間違えた問題（ローカル保存・直近7日分保持） ---------- */
+function loadWrongHistory() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.WRONG_HISTORY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return (parsed && typeof parsed === "object") ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function saveWrongHistory(hist) {
+  try {
+    // 直近7日分だけ残して古い履歴を自動削除
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - 7);
+    const cutoffKey = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, "0")}-${String(cutoff.getDate()).padStart(2, "0")}`;
+    const pruned = {};
+    for (const [dateKey, byBook] of Object.entries(hist || {})) {
+      if (dateKey >= cutoffKey && byBook && typeof byBook === "object") {
+        pruned[dateKey] = byBook;
+      }
+    }
+    localStorage.setItem(STORAGE_KEYS.WRONG_HISTORY, JSON.stringify(pruned));
+  } catch (_) {}
+}
+
+function recordWrongHistoryToday(no) {
+  const num = Number(no);
+  if (!num) return;
+  const dateKey = todayKey();
+  const bookId = currentBookId || "leap";
+  const hist = loadWrongHistory();
+  if (!hist[dateKey] || typeof hist[dateKey] !== "object") hist[dateKey] = {};
+  if (!Array.isArray(hist[dateKey][bookId])) hist[dateKey][bookId] = [];
+  if (!hist[dateKey][bookId].includes(num)) {
+    hist[dateKey][bookId].push(num);
+    saveWrongHistory(hist);
+  }
+}
+
+function getYesterdayWrongWords() {
+  const hist = loadWrongHistory();
+  const yKey = yesterdayKey();
+  const bookId = currentBookId || "leap";
+  const nos = Array.isArray(hist?.[yKey]?.[bookId]) ? hist[yKey][bookId] : [];
+  const list = [];
+  nos.forEach((n) => {
+    const w = wordsByNo.get(Number(n));
+    if (w) list.push(w);
+  });
+  return list;
+}
+
+function openYesterdaySheet() {
+  const words = getYesterdayWrongWords();
+  if (!words.length) {
+    showToast("昨日間違えた問題はありません");
+    return;
+  }
+  if ($("#yesterdaySheetCount")) $("#yesterdaySheetCount").textContent = String(words.length);
+  $("#yesterdaySheetBackdrop")?.classList.remove("hidden");
+  document.body.classList.add("sheet-open");
+}
+
+function closeYesterdaySheet() {
+  $("#yesterdaySheetBackdrop")?.classList.add("hidden");
+  document.body.classList.remove("sheet-open");
+}
+
+function startYesterdayReview(mode) {
+  const words = getYesterdayWrongWords();
+  closeYesterdaySheet();
+  if (!words.length) {
+    showToast("昨日間違えた問題はありません");
+    return;
+  }
+  const picked = shuffleArray(words);
+  switchTab("study");
+
+  if (mode === "flashcard") {
+    currentStudyMode = "flashcard";
+    fcQueue = picked;
+    fcIndex = 0;
+    fcFlipped = false;
+    fcFormat = "en-ja";
+    $("#studyPickerPanel")?.classList.add("hidden");
+    $("#studySetupPanel")?.classList.add("hidden");
+    $("#quizStage")?.classList.add("hidden");
+    $("#paperStage")?.classList.add("hidden");
+    $("#flashcardStage")?.classList.remove("hidden");
+    setStudyLockMode(true);
+    updateBackButtonVisibility();
+    renderFlashcard(true);
+    return;
+  }
+
+  currentStudyMode = "quiz";
+  quizQueue = picked;
+  quizIndex = 0;
+  quizFormat = mode === "quiz-self" ? "en-ja" : "ja-en-type";
+  quizShowFirstChar = prefs.showFirstChar !== false;
+  quizAnswers = {};
+  quizIsRetest = false;
+  openQuizStage();
+}
+
+/* ---------- 更新通知（What's New） ---------- */
+function renderWhatsNewContent() {
+  const wrap = $("#whatsNewContent");
+  if (!wrap) return;
+  wrap.innerHTML = RELEASE_NOTES.map((rel) => `
+    <div class="whatsnew-entry">
+      <div class="whatsnew-head">
+        <span class="whatsnew-ver">v${escapeHtml(rel.version)}</span>
+        <span class="whatsnew-date">${escapeHtml(rel.date)}</span>
+      </div>
+      <ul class="whatsnew-bullets">
+        ${rel.items.map((it) => `<li>${escapeHtml(it)}</li>`).join("")}
+      </ul>
+    </div>
+  `).join("");
+  if ($("#settingsAppVersionLabel")) {
+    $("#settingsAppVersionLabel").textContent = `v${APP_VERSION}`;
+  }
+}
+
+function openWhatsNewSheet() {
+  renderWhatsNewContent();
+  $("#whatsNewSheetBackdrop")?.classList.remove("hidden");
+  document.body.classList.add("sheet-open");
+}
+
+function closeWhatsNewSheet() {
+  try { localStorage.setItem(STORAGE_KEYS.LAST_SEEN_VERSION, APP_VERSION); } catch (_) {}
+  $("#whatsNewSheetBackdrop")?.classList.add("hidden");
+  document.body.classList.remove("sheet-open");
+}
+
+function maybeShowWhatsNewOnLaunch() {
+  try {
+    const seenVer = localStorage.getItem(STORAGE_KEYS.LAST_SEEN_VERSION) || "";
+    if (seenVer === APP_VERSION) return;
+    // 初回オンボーディング表示中は競合させずスキップ
+    if (!$("#onboardingOverlay")?.classList.contains("hidden")) return;
+    openWhatsNewSheet();
+  } catch (_) {}
+}
+
 function renderHomeView() {
   normalizeDailyState();
   renderBookSwitcher();
+  const yesterdayWords = getYesterdayWrongWords();
+  const yBtn = $("#homeYesterdayBtn");
+  const yCnt = $("#homeYesterdayCount");
+  if (yBtn) yBtn.classList.toggle("hidden", yesterdayWords.length === 0);
+  if (yCnt) yCnt.textContent = `${yesterdayWords.length} 語`;
   const gMin = Math.min(prefs.goalMin || 1, prefs.goalMax || 100);
   const gMax = Math.max(prefs.goalMin || 1, prefs.goalMax || 100);
   const goalWords = wordsData.filter((w) => w.no >= gMin && w.no <= gMax);
@@ -3355,6 +3537,9 @@ function applyQuizResultToMastery(no, isCorrect, derivKey = "", exKey = "") {
     if (wKey) state.wordStreaks[wKey] = streak;
     if (currentBookId === "leap") state.streaks[String(no)] = streak;
     setWordLevel(no, nextLv);
+  }
+  if (!isCorrect) {
+    recordWrongHistoryToday(no);
   }
   return { isCorrect, prevLv, nextLv, streak, promoted, demoted, initialClassified, isDeriv, isExample };
 }
@@ -5853,6 +6038,7 @@ function bindEvents() {
     const seenOnboarding = localStorage.getItem(STORAGE_KEYS.ONBOARDING_SEEN) === "1";
     if (!currentUser && !hasReturningLocalSession()) {
       if (!seenOnboarding) {
+        try { localStorage.setItem(STORAGE_KEYS.LAST_SEEN_VERSION, APP_VERSION); } catch (_) {}
         openOnboarding(true);
       } else {
         updateAuthGateOnlineState();
@@ -5860,6 +6046,7 @@ function bindEvents() {
       }
     } else {
       $("#authGate")?.classList.add("hidden");
+      setTimeout(maybeShowWhatsNewOnLaunch, 260);
     }
   };
   $("#btnSplashStart")?.addEventListener("click", (e) => {
@@ -6139,6 +6326,25 @@ function bindEvents() {
     if (e.target === $("#bookSheetBackdrop")) closeBookSheet();
   });
   $("#btnHomeSettings")?.addEventListener("click", () => switchTab("settings"));
+
+  // 昨日の復習＆更新履歴（What's New）ボトムシート
+  $("#homeYesterdayBtn")?.addEventListener("click", openYesterdaySheet);
+  $("#btnCloseYesterdaySheet")?.addEventListener("click", closeYesterdaySheet);
+  $("#yesterdaySheetBackdrop")?.addEventListener("click", (e) => {
+    if (e.target === $("#yesterdaySheetBackdrop")) closeYesterdaySheet();
+  });
+  $$("[data-yesterday-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      startYesterdayReview(btn.dataset.yesterdayMode || "quiz-spell");
+    });
+  });
+
+  $("#btnOpenWhatsNew")?.addEventListener("click", openWhatsNewSheet);
+  $("#btnCloseWhatsNew")?.addEventListener("click", closeWhatsNewSheet);
+  $("#btnWhatsNewOk")?.addEventListener("click", closeWhatsNewSheet);
+  $("#whatsNewSheetBackdrop")?.addEventListener("click", (e) => {
+    if (e.target === $("#whatsNewSheetBackdrop")) closeWhatsNewSheet();
+  });
 
   $$("#homeChartTabs [data-home-chart]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -6923,8 +7129,10 @@ function initApp() {
   }
 
   document.body.setAttribute("data-tab", activeTab || "home");
+  renderWhatsNewContent();
   bindEvents();
   syncBookFeatureVisibility();
+  updateBackButtonVisibility();
   updateAuthGateOnlineState();
   renderAll();
 
