@@ -2,7 +2,7 @@
 // HONE - Service Worker (GitHub Pages Subpath & Redirect-Safe)
 // =========================================================
 
-const CACHE_NAME = 'hone-cache-v81';
+const CACHE_NAME = 'hone-cache-v82';
 
 const ASSETS_TO_CACHE = [
   './index.html',
@@ -67,6 +67,11 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+
+  // 管理画面（admin.html / admin.js / admin.css）はキャッシュせず常に最新を取得
+  if (/(?:^|\/)admin\.(?:html|js|css)$/.test(url.pathname)) {
+    return;
+  }
 
   // Navigation requests: serve cached ./index.html offline, avoid redirected responses
   if (event.request.mode === 'navigate') {

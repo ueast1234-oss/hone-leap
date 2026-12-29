@@ -471,6 +471,15 @@
         </div>
       </header>
 
+      <!-- 遠隔お知らせバナー（appConfig/global が ON のときのみ表示） -->
+      <div id="remoteNoticeBanner" class="glass-card remote-notice-banner hidden" role="status" aria-live="polite">
+        <div class="remote-notice-body">
+          <strong id="remoteNoticeTitle" class="remote-notice-title"></strong>
+          <p id="remoteNoticeText" class="remote-notice-text"></p>
+        </div>
+        <button id="btnCloseRemoteNotice" class="remote-notice-close" type="button" aria-label="お知らせを閉じる">×</button>
+      </div>
+
       <div class="glass-card hero-card">
         <div class="hero-head">
           <div>
@@ -1536,7 +1545,10 @@
         </button>
         <button id="btnOpenWhatsNew" class="sub-btn full-btn" type="button" style="display:flex;align-items:center;justify-content:space-between;">
           <span>更新履歴</span>
-          <span id="settingsAppVersionLabel" class="sub-label">v1.8.3</span>
+          <span id="settingsAppVersionLabel" class="sub-label">v1.8.4</span>
+        </button>
+        <button id="btnOpenReportModal" class="sub-btn full-btn" type="button" style="font-size:0.84rem;">
+          誤字・不具合を報告
         </button>
       </div>
 
@@ -1640,6 +1652,47 @@
       </div>
       <div id="whatsNewContent" class="whatsnew-list"></div>
       <button id="btnWhatsNewOk" class="primary-btn full-btn" type="button" style="margin-top:14px;">OK</button>
+    </div>
+  </div>
+
+  <!-- ==================== 誤字・不具合報告モーダル ==================== -->
+  <div id="reportModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="誤字・不具合を報告">
+    <div class="glass-card modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title">誤字・不具合を報告</h3>
+          <p class="modal-sub">単語の誤字・訳のミスやアプリの不具合をお知らせください</p>
+        </div>
+        <button id="btnCloseReportModal" class="text-btn" type="button">閉じる</button>
+      </div>
+      <form id="reportForm" class="gate-form">
+        <div class="report-word-fields">
+          <label class="field-label">
+            <span>単語番号（任意）</span>
+            <input type="text" id="reportWordNo" class="text-input" inputmode="numeric" maxlength="10" placeholder="例: 123" />
+          </label>
+          <label class="field-label">
+            <span>単語名（任意）</span>
+            <input type="text" id="reportWord" class="text-input" maxlength="80" placeholder="例: agree" />
+          </label>
+        </div>
+        <label class="field-label">
+          <span>内容（必須）</span>
+          <textarea id="reportMessage" class="text-input" rows="4" maxlength="500" required placeholder="誤字の内容や不具合の状況を具体的にご記入ください"></textarea>
+        </label>
+        <p id="reportStatusMsg" class="gate-error" style="min-height:1.1em;"></p>
+        <button id="btnSubmitReport" class="primary-btn full-btn" type="submit">送信する</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== メンテナンス案内オーバーレイ ==================== -->
+  <div id="maintenanceOverlay" class="fullscreen-overlay maintenance-overlay hidden" role="alertdialog" aria-modal="true" aria-label="メンテナンスのお知らせ">
+    <div class="glass-card maintenance-card">
+      <img src="./assets/icon-192.png" alt="HONE" class="splash-icon" />
+      <h2 class="maintenance-title">メンテナンスのお知らせ</h2>
+      <p id="maintenanceMessage" class="maintenance-msg">現在メンテナンス中です。しばらく経ってから再度お試しください。</p>
+      <button id="btnMaintenanceReload" class="primary-btn full-btn" type="button">再読み込み</button>
     </div>
   </div>
 

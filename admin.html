@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#edf3f8" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>HONE 管理コンソール</title>
+  <link rel="icon" type="image/png" href="./assets/icon-192.png" />
+  <link rel="stylesheet" href="./admin.css" />
+</head>
+<body>
+  <!-- ==================== ローディング画面 ==================== -->
+  <div id="adminLoading" class="gate-screen">
+    <div class="glass-card gate-card center-stack">
+      <img src="./assets/icon-192.png" alt="HONE" class="brand-icon" />
+      <h1 class="brand-title">HONE ADMIN</h1>
+      <div class="spinner" aria-hidden="true"></div>
+      <p class="muted-text">認証状態を確認しています...</p>
+    </div>
+  </div>
+
+  <!-- ==================== 管理者ログイン画面 ==================== -->
+  <div id="adminLoginView" class="gate-screen hidden">
+    <div class="glass-card gate-card">
+      <div class="gate-head">
+        <img src="./assets/icon-192.png" alt="HONE" class="brand-icon" />
+        <div>
+          <h1 class="brand-title" style="text-align:left;">HONE ADMIN</h1>
+          <p class="muted-text">管理者アカウントでログインしてください</p>
+        </div>
+      </div>
+      <form id="adminLoginForm" class="stack-form">
+        <label class="field">
+          <span>ログインID または メールアドレス</span>
+          <input type="text" id="adminLoginId" class="input" autocomplete="username" required placeholder="例：admin_id または email@example.com" />
+        </label>
+        <label class="field">
+          <span>パスワード</span>
+          <input type="password" id="adminLoginPw" class="input" autocomplete="current-password" required placeholder="パスワードを入力" />
+        </label>
+        <p id="adminLoginError" class="error-text" role="alert"></p>
+        <button type="submit" id="btnAdminLogin" class="btn btn-primary full-width">ログイン</button>
+      </form>
+      <div class="gate-footer">
+        <a href="./index.html" class="link-btn">← HONE アプリに戻る</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== アクセス拒否画面 ==================== -->
+  <div id="adminDeniedView" class="gate-screen hidden">
+    <div class="glass-card gate-card center-stack">
+      <div class="denied-badge">アクセス拒否</div>
+      <h2 class="section-title" style="margin:4px 0 0;">管理者権限がありません</h2>
+      <p class="muted-text" style="text-align:center;">
+        このアカウントは <code>ADMIN_UIDS</code> に登録されていないため、管理データへアクセスできません。
+      </p>
+      <div class="uid-box">
+        <span class="uid-label">現在の Firebase UID</span>
+        <code id="deniedUidText">---</code>
+        <button type="button" id="btnCopyDeniedUid" class="btn btn-sub btn-sm">UIDをコピー</button>
+      </div>
+      <div class="row-actions">
+        <button type="button" id="btnDeniedLogout" class="btn btn-danger">ログアウト</button>
+        <a href="./index.html" class="btn btn-sub">アプリに戻る</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 管理者ダッシュボード本体 ==================== -->
+  <div id="adminApp" class="admin-shell hidden">
+    <header class="admin-header glass-card">
+      <div class="admin-header-left">
+        <img src="./assets/icon-192.png" alt="HONE" class="header-icon" />
+        <div>
+          <h1 class="header-title">HONE 管理コンソール</h1>
+          <p id="adminUserLabel" class="muted-text">ログイン中</p>
+        </div>
+      </div>
+      <div class="admin-header-actions">
+        <button type="button" id="btnRefreshAll" class="btn btn-sub btn-sm">再読み込み</button>
+        <a href="./index.html" class="btn btn-sub btn-sm">アプリへ</a>
+        <button type="button" id="btnAdminLogout" class="btn btn-danger btn-sm">ログアウト</button>
+      </div>
+    </header>
+
+    <nav class="admin-tabs" role="tablist" aria-label="管理メニュー">
+      <button type="button" class="tab-btn active" data-tab="dashboard" role="tab" aria-selected="true">ダッシュボード</button>
+      <button type="button" class="tab-btn" data-tab="config" role="tab" aria-selected="false">お知らせ・メンテ</button>
+      <button type="button" class="tab-btn" data-tab="rooms" role="tab" aria-selected="false">対戦ルーム監視</button>
+      <button type="button" class="tab-btn" data-tab="reports" role="tab" aria-selected="false">
+        <span>誤字・不具合報告</span>
+        <span id="openReportsBadge" class="badge-pill hidden">0</span>
+      </button>
+    </nav>
+
+    <div id="adminToast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- 1. ダッシュボード -->
+    <section id="panel-dashboard" class="admin-panel active">
+      <div class="kpi-grid">
+        <div class="glass-card kpi-card">
+          <span class="kpi-label">総登録ユーザー数</span>
+          <strong id="kpiTotalUsers" class="kpi-value">-</strong>
+          <span class="kpi-sub">users コレクション</span>
+        </div>
+        <div class="glass-card kpi-card">
+          <span class="kpi-label">本日学習したユーザー</span>
+          <strong id="kpiTodayUsers" class="kpi-value">-</strong>
+          <span id="kpiTodayDateLabel" class="kpi-sub">今日</span>
+        </div>
+        <div class="glass-card kpi-card">
+          <span class="kpi-label">アクティブな対戦ルーム</span>
+          <strong id="kpiActiveRooms" class="kpi-value">-</strong>
+          <span class="kpi-sub">waiting / playing</span>
+        </div>
+      </div>
+
+      <div class="glass-card panel-card">
+        <div class="panel-head">
+          <div>
+            <h2 class="section-title">登録ユーザー一覧</h2>
+            <p id="usersCountMeta" class="muted-text">読み込み中...</p>
+          </div>
+          <input type="search" id="userSearchInput" class="input search-input" placeholder="ニックネーム・ログインIDで検索..." />
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ニックネーム</th>
+                <th>ログインID</th>
+                <th>最終学習日</th>
+                <th class="num">連続日数</th>
+                <th class="num">今日の学習語数</th>
+              </tr>
+            </thead>
+            <tbody id="usersTableBody">
+              <tr><td colspan="5" class="empty-cell">読み込み中...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. お知らせ・メンテナンス遠隔制御 -->
+    <section id="panel-config" class="admin-panel hidden">
+      <form id="configForm" class="config-grid">
+        <div class="glass-card panel-card">
+          <div class="panel-head">
+            <h2 class="section-title">お知らせバナー（appConfig/global）</h2>
+            <label class="toggle-wrap">
+              <input type="checkbox" id="cfgNoticeEnabled" />
+              <span class="toggle-slider"></span>
+              <span class="toggle-text">表示ON</span>
+            </label>
+          </div>
+
+          <div class="stack-form">
+            <label class="field">
+              <span>種別</span>
+              <select id="cfgNoticeType" class="input">
+                <option value="info">通常のお知らせ（info）</option>
+                <option value="warning">重要・注意喚起（warning）</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>タイトル</span>
+              <input type="text" id="cfgNoticeTitle" class="input" maxlength="80" placeholder="例：新機能アップデートのお知らせ" />
+            </label>
+            <label class="field">
+              <span>本文</span>
+              <textarea id="cfgNoticeBody" class="input textarea" rows="3" maxlength="400" placeholder="ホーム画面上部に表示するお知らせ内容を入力してください"></textarea>
+            </label>
+          </div>
+
+          <div class="preview-block">
+            <span class="preview-label">ホーム表示プレビュー</span>
+            <div id="noticePreviewBox" class="notice-preview info">
+              <strong id="noticePreviewTitle">タイトル未入力</strong>
+              <p id="noticePreviewBody">本文未入力</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card panel-card">
+          <div class="panel-head">
+            <h2 class="section-title">メンテナンスモード</h2>
+            <label class="toggle-wrap danger">
+              <input type="checkbox" id="cfgMaintenanceEnabled" />
+              <span class="toggle-slider"></span>
+              <span class="toggle-text">メンテON</span>
+            </label>
+          </div>
+
+          <p class="muted-text" style="margin-bottom:12px;">
+            ONにすると、オンライン起動中のHONEアプリ本体にメンテナンス案内オーバーレイが表示されます（オフライン起動時は通常動作します）。
+          </p>
+
+          <div class="stack-form">
+            <label class="field">
+              <span>メンテナンスメッセージ</span>
+              <textarea id="cfgMaintenanceMsg" class="input textarea" rows="4" maxlength="500" placeholder="例：現在システムメンテナンス中です。しばらく経ってから再度お試しください。"></textarea>
+            </label>
+          </div>
+
+          <div class="config-save-bar">
+            <span id="cfgLastSavedMeta" class="muted-text">未取得</span>
+            <button type="submit" id="btnSaveConfig" class="btn btn-primary">設定を保存・即時反映</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- 3. リアルタイム対戦ルーム監視・掃除 -->
+    <section id="panel-rooms" class="admin-panel hidden">
+      <div class="glass-card panel-card">
+        <div class="panel-head">
+          <div>
+            <h2 class="section-title">対戦ルーム監視（battleRooms）</h2>
+            <p id="roomsCountMeta" class="muted-text">読み込み中...</p>
+          </div>
+          <div class="row-actions">
+            <button type="button" id="btnPurgeOldRooms" class="btn btn-danger btn-sm">2時間以上前のルームを一括削除</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ルームコード</th>
+                <th>ステータス</th>
+                <th class="num">参加人数</th>
+                <th>最終更新日時</th>
+                <th class="num">操作</th>
+              </tr>
+            </thead>
+            <tbody id="roomsTableBody">
+              <tr><td colspan="5" class="empty-cell">読み込み中...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 誤字・不具合報告の受信箱 -->
+    <section id="panel-reports" class="admin-panel hidden">
+      <div class="glass-card panel-card">
+        <div class="panel-head">
+          <div>
+            <h2 class="section-title">誤字・不具合報告（reports）</h2>
+            <p id="reportsCountMeta" class="muted-text">読み込み中...</p>
+          </div>
+          <div class="filter-pills" role="group" aria-label="ステータス絞り込み">
+            <button type="button" class="pill-btn active" data-report-filter="open">未対応</button>
+            <button type="button" class="pill-btn" data-report-filter="resolved">対応済み</button>
+            <button type="button" class="pill-btn" data-report-filter="all">すべて</button>
+          </div>
+        </div>
+
+        <div id="reportsList" class="reports-list">
+          <p class="empty-cell">読み込み中...</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="./admin.js"></script>
+</body>
+</html>

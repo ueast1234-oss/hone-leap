@@ -46,12 +46,22 @@ const STORAGE_KEYS = {
   DISMISS_RECOVERY: "hone_dismiss_recovery_v1",
   ONBOARDING_SEEN: "hone_onboarding_seen_v1",
   WRONG_HISTORY: "hone_wrong_history_v1",
-  LAST_SEEN_VERSION: "hone_last_seen_version"
+  LAST_SEEN_VERSION: "hone_last_seen_version",
+  DISMISSED_NOTICE: "hone_dismissed_notice_v1"
 };
 
-const APP_VERSION = "1.8.3";
+const APP_VERSION = "1.8.4";
 
 const RELEASE_NOTES = [
+  {
+    version: "1.8.4",
+    date: "2026-12-29",
+    items: [
+      "運用管理用の管理者画面（admin.html）を新設しました",
+      "オンライン起動時の遠隔お知らせバナー・メンテナンス案内表示に対応しました（オフライン時は影響なく通常起動します）",
+      "設定画面および単語詳細から「誤字・不具合を報告」を送信できるようになりました"
+    ]
+  },
   {
     version: "1.8.3",
     date: "2026-12-22",
@@ -1053,9 +1063,143 @@ async function startBackgroundFirebaseSync() {
     const ok = await initFirebaseIfAvailable();
     if (!ok) return false;
     setupAuthListeners();
+    fetchRemoteAppConfig().catch(() => {});
     return true;
   } catch (_) {
     return false;
+  }
+}
+
+let currentRemoteNoticeSig = "";
+
+async function fetchRemoteAppConfig() {
+  if (navigator.onLine === false || !firebaseReady || !db || !getDoc || !doc) return;
+  try {
+    const snap = await getDoc(doc(db, "appConfig", "global"));
+    if (!snap.exists()) return;
+    const cfg = snap.data() || {};
+
+    const maintEl = $("#maintenanceOverlay");
+    const maintMsgEl = $("#maintenanceMessage");
+    if (cfg.maintenanceEnabled === true) {
+      if (maintMsgEl) {
+        maintMsgEl.textContent = (cfg.maintenanceMessage || "").trim() || "現在メンテナンス中です。しばらく経ってから再度お試しください。";
+      }
+      maintEl?.classList.remove("hidden");
+    } else {
+      maintEl?.classList.add("hidden");
+    }
+
+    const bannerEl = $("#remoteNoticeBanner");
+    const titleEl = $("#remoteNoticeTitle");
+    const textEl = $("#remoteNoticeText");
+    const title = (cfg.noticeTitle || "").trim();
+    const body = (cfg.noticeBody || "").trim();
+    if (cfg.noticeEnabled === true && (title || body)) {
+      const sig = `${cfg.updatedAtMs || ""}_${title}_${body}`;
+      currentRemoteNoticeSig = sig;
+      let dismissedSig = "";
+      try { dismissedSig = localStorage.getItem(STORAGE_KEYS.DISMISSED_NOTICE) || ""; } catch (_) {}
+      if (dismissedSig !== sig && bannerEl) {
+        if (titleEl) {
+          titleEl.textContent = title;
+          titleEl.classList.toggle("hidden", !title);
+        }
+        if (textEl) {
+          textEl.textContent = body;
+          textEl.classList.toggle("hidden", !body);
+        }
+        bannerEl.classList.toggle("warning", cfg.noticeType === "warning");
+        bannerEl.classList.remove("hidden");
+      }
+    } else {
+      bannerEl?.classList.add("hidden");
+    }
+  } catch (_) {
+    // オフライン・権限エラー時は何も出さず通常動作させる
+  }
+}
+
+function openReportModal(prefillNo = "", prefillWord = "") {
+  const modal = $("#reportModal");
+  if (!modal) return;
+  if ($("#reportWordNo")) $("#reportWordNo").value = prefillNo ? String(prefillNo) : "";
+  if ($("#reportWord")) $("#reportWord").value = prefillWord ? String(prefillWord) : "";
+  if ($("#reportMessage")) $("#reportMessage").value = "";
+  if ($("#reportStatusMsg")) {
+    $("#reportStatusMsg").textContent = "";
+    $("#reportStatusMsg").style.color = "";
+  }
+  modal.classList.remove("hidden");
+}
+
+function closeReportModal() {
+  $("#reportModal")?.classList.add("hidden");
+}
+
+async function submitUserReport(e) {
+  e.preventDefault();
+  const statusEl = $("#reportStatusMsg");
+  const btn = $("#btnSubmitReport");
+  const message = ($("#reportMessage")?.value || "").trim();
+  const wordNo = ($("#reportWordNo")?.value || "").trim();
+  const word = ($("#reportWord")?.value || "").trim();
+
+  if (!message) {
+    if (statusEl) {
+      statusEl.style.color = "#e05252";
+      statusEl.textContent = "報告内容を入力してください。";
+    }
+    return;
+  }
+  if (navigator.onLine === false) {
+    if (statusEl) {
+      statusEl.style.color = "#e05252";
+      statusEl.textContent = "オフラインのため送信できません。通信環境のある場所で再度お試しください。";
+    }
+    return;
+  }
+
+  if (btn) btn.disabled = true;
+  if (statusEl) {
+    statusEl.style.color = "var(--text-sub)";
+    statusEl.textContent = "送信中...";
+  }
+  try {
+    const ok = await initFirebaseIfAvailable();
+    if (!ok || !db || !addDoc || !collection) {
+      throw new Error("Firebase unavailable");
+    }
+    const book = getActiveBookMeta();
+    await addDoc(collection(db, "reports"), {
+      bookId: book?.id || prefs.bookId || "leap",
+      bookTitle: book?.title || "",
+      wordNo,
+      word,
+      message,
+      uid: currentUser?.uid || "guest",
+      loginId: state.loginId || "",
+      nickname: state.nickname || "",
+      appVersion: APP_VERSION,
+      status: "open",
+      createdAtMs: Date.now(),
+      createdAt: serverTimestamp()
+    });
+    if (statusEl) {
+      statusEl.style.color = "var(--lv-3)";
+      statusEl.textContent = "送信しました。ご報告ありがとうございます！";
+    }
+    setTimeout(() => {
+      closeReportModal();
+    }, 900);
+  } catch (err) {
+    console.warn("Submit report failed:", err);
+    if (statusEl) {
+      statusEl.style.color = "#e05252";
+      statusEl.textContent = "送信に失敗しました。時間をおいて再度お試しください。";
+    }
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -2774,11 +2918,21 @@ function renderVocabList(display = buildVocabDisplayData()) {
               <button type="button" class="rate-btn lv-2-btn${lv === 2 ? " selected" : ""}" data-vocab-rate="2" data-no="${w.no}">うろ覚え</button>
               <button type="button" class="rate-btn lv-3-btn${lv === 3 ? " selected" : ""}" data-vocab-rate="3" data-no="${w.no}">定着</button>
             </div>
+            <div class="vocab-report-row">
+              <button type="button" class="vocab-report-btn" data-report-no="${w.no}" data-report-word="${escapeHtml(w.word)}">誤字・不具合を報告</button>
+            </div>
           </div>
         </article>
       `;
     }).join("");
   }
+
+  container.querySelectorAll("[data-report-no]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openReportModal(btn.dataset.reportNo || "", btn.dataset.reportWord || "");
+    });
+  });
 
   container.querySelectorAll("[data-cycle-no]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
@@ -6423,6 +6577,22 @@ function bindEvents() {
   $("#whatsNewSheetBackdrop")?.addEventListener("click", (e) => {
     if (e.target === $("#whatsNewSheetBackdrop")) closeWhatsNewSheet();
   });
+
+  $("#btnCloseRemoteNotice")?.addEventListener("click", () => {
+    $("#remoteNoticeBanner")?.classList.add("hidden");
+    if (currentRemoteNoticeSig) {
+      try { localStorage.setItem(STORAGE_KEYS.DISMISSED_NOTICE, currentRemoteNoticeSig); } catch (_) {}
+    }
+  });
+  $("#btnMaintenanceReload")?.addEventListener("click", () => {
+    window.location.reload();
+  });
+  $("#btnOpenReportModal")?.addEventListener("click", () => openReportModal("", ""));
+  $("#btnCloseReportModal")?.addEventListener("click", closeReportModal);
+  $("#reportModal")?.addEventListener("click", (e) => {
+    if (e.target === $("#reportModal")) closeReportModal();
+  });
+  $("#reportForm")?.addEventListener("submit", submitUserReport);
 
   $$("#homeChartTabs [data-home-chart]").forEach((btn) => {
     btn.addEventListener("click", () => {

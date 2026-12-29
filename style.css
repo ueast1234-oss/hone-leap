@@ -3647,3 +3647,103 @@ body.study-locked .app-shell {
   grid-template-columns: 1fr 1.6fr;
   gap: 10px;
 }
+
+/* 遠隔お知らせバナー＆メンテナンス案内＆誤字・不具合報告 */
+.remote-notice-banner {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  border-left: 4px solid var(--accent);
+}
+.remote-notice-banner.warning {
+  border-left-color: #d98e2b;
+  background: rgba(245, 158, 11, 0.14);
+}
+[data-theme="night-charcoal"] .remote-notice-banner.warning {
+  background: rgba(245, 158, 11, 0.18);
+}
+.remote-notice-body {
+  min-width: 0;
+  flex: 1;
+}
+.remote-notice-title {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--text-main);
+  margin-bottom: 2px;
+}
+.remote-notice-text {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-body);
+  line-height: 1.48;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.remote-notice-close {
+  border: none;
+  background: transparent;
+  color: var(--text-sub);
+  font-size: 1.25rem;
+  line-height: 1;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.maintenance-overlay {
+  z-index: 320;
+}
+.maintenance-card {
+  width: 100%;
+  max-width: 380px;
+  padding: 26px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.maintenance-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+.maintenance-msg {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-body);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.report-word-fields {
+  display: grid;
+  grid-template-columns: 0.85fr 1.15fr;
+  gap: 8px;
+}
+.vocab-report-row {
+  margin-top: 8px;
+  display: flex;
+  justify-content: flex-end;
+}
+.vocab-report-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-sub);
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-family: inherit;
+  padding: 4px 6px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
