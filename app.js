@@ -50,9 +50,16 @@ const STORAGE_KEYS = {
   DISMISSED_NOTICE: "hone_dismissed_notice_v1"
 };
 
-const APP_VERSION = "1.8.5";
+const APP_VERSION = "1.8.6";
 
 const RELEASE_NOTES = [
+  {
+    version: "1.8.6",
+    date: "2026-12-29",
+    items: [
+      "管理者画面（admin.html）の管理者UID設定を反映しました"
+    ]
+  },
   {
     version: "1.8.5",
     date: "2026-12-29",

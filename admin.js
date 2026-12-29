@@ -27,7 +27,7 @@ import {
 // 【重要】管理者アカウントの Firebase UID をここに設定してください
 // ログイン後に表示される「アクセス拒否」画面から自分の UID をコピーできます。
 // =========================================================
-const ADMIN_UIDS = ["<自分のFirebase UID>"];
+const ADMIN_UIDS = ["OVrVB4SVCgNFOye83bceZqGtUqo1"];
 
 const SYNTHETIC_EMAIL_DOMAIN = "hone.local";
 const STALE_ROOM_MS = 2 * 60 * 60 * 1000; // 2時間
