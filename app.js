@@ -50,9 +50,17 @@ const STORAGE_KEYS = {
   DISMISSED_NOTICE: "hone_dismissed_notice_v1"
 };
 
-const APP_VERSION = "1.8.4";
+const APP_VERSION = "1.8.5";
 
 const RELEASE_NOTES = [
+  {
+    version: "1.8.5",
+    date: "2026-12-29",
+    items: [
+      "学習データ（例文・派生語・解説メモ CSV）を Google ドライブの最新データへ更新しました",
+      "更新時の Google ドライブ自動連携ルール（CSV 差分反映・バージョン更新・最新コード同期）を整備しました"
+    ]
+  },
   {
     version: "1.8.4",
     date: "2026-12-29",
